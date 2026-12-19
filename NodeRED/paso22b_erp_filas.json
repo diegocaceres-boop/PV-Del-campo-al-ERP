@@ -1,0 +1,200 @@
+[
+ {
+  "id": "pv_erp_ini",
+  "type": "inject",
+  "z": "2cfd559beefc984b",
+  "name": "valor inicial",
+  "props": [
+   {
+    "p": "payload"
+   }
+  ],
+  "repeat": "",
+  "crontab": "",
+  "once": true,
+  "onceDelay": "1",
+  "topic": "",
+  "payload": "",
+  "payloadType": "date",
+  "x": 170,
+  "y": 1090,
+  "wires": [
+   [
+    "pv_erp_fn"
+   ]
+  ]
+ },
+ {
+  "id": "pv_erp_in",
+  "type": "mqtt in",
+  "z": "2cfd559beefc984b",
+  "name": "planta/erp/solicitud",
+  "topic": "planta/erp/solicitud",
+  "qos": "0",
+  "datatype": "auto-detect",
+  "broker": "broker",
+  "nl": false,
+  "rap": true,
+  "rh": 0,
+  "inputs": 0,
+  "x": 170,
+  "y": 1150,
+  "wires": [
+   [
+    "pv_erp_fn"
+   ]
+  ]
+ },
+ {
+  "id": "pv_erp_fn",
+  "type": "function",
+  "z": "2cfd559beefc984b",
+  "name": "al tablero: ERP",
+  "func": "// Grupo ERP: la última solicitud confirmada por Odoo, en filas como los otros grupos.\n// Salidas: 1 Solicitud, 2 Equipo, 3 Prioridad, 4 Motivo, 5 Creada.\nconst nombres = { 'B-101': 'B-101 · Bomba de impulsión', 'TR-01': 'TR-01 · Tanque de reserva' };\nconst p = msg.payload;\nif (msg.topic !== 'planta/erp/solicitud') {      // viene del inject «valor inicial»\n    if (context.get('visto')) { return null; }  // ya llegó una solicitud real: no se pisa\n    return [{ payload: 'sin solicitudes todavía' }, { payload: '—' }, { payload: '—' }, { payload: '—' }, { payload: '—' }];\n}\nif (!p || typeof p !== 'object') { return null; }\ncontext.set('visto', true);\nconst n = Number(p.prioridad) || 0;\nconst estrellas = '★'.repeat(n) + '☆'.repeat(Math.max(0, 3 - n));\nconst motivo = String(p.motivo).replace(' en ' + p.equipo, '');   // el equipo ya va en su fila\nreturn [\n    { payload: '#' + p.id + ' (regla ' + p.regla + ')' },\n    { payload: nombres[p.equipo] || p.equipo },\n    { payload: estrellas + '  (' + p.prioridad + ')' },\n    { payload: motivo },\n    { payload: p.hora }\n];",
+  "outputs": 5,
+  "timeout": 0,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "x": 400,
+  "y": 1120,
+  "wires": [
+   [
+    "pv_erp_t1"
+   ],
+   [
+    "pv_erp_t2"
+   ],
+   [
+    "pv_erp_t3"
+   ],
+   [
+    "pv_erp_t4"
+   ],
+   [
+    "pv_erp_t5"
+   ]
+  ]
+ },
+ {
+  "id": "pv_erp_t1",
+  "type": "ui-text",
+  "z": "2cfd559beefc984b",
+  "group": "pv_g_erp",
+  "order": 1,
+  "width": 0,
+  "height": 0,
+  "name": "Solicitud",
+  "label": "Solicitud",
+  "format": "{{msg.payload}}",
+  "layout": "row-spread",
+  "style": false,
+  "font": "",
+  "fontSize": 16,
+  "color": "#717171",
+  "wrapText": false,
+  "className": "",
+  "value": "payload",
+  "valueType": "msg",
+  "x": 650,
+  "y": 1060,
+  "wires": []
+ },
+ {
+  "id": "pv_erp_t2",
+  "type": "ui-text",
+  "z": "2cfd559beefc984b",
+  "group": "pv_g_erp",
+  "order": 2,
+  "width": 0,
+  "height": 0,
+  "name": "Equipo",
+  "label": "Equipo",
+  "format": "{{msg.payload}}",
+  "layout": "row-spread",
+  "style": false,
+  "font": "",
+  "fontSize": 16,
+  "color": "#717171",
+  "wrapText": false,
+  "className": "",
+  "value": "payload",
+  "valueType": "msg",
+  "x": 650,
+  "y": 1100,
+  "wires": []
+ },
+ {
+  "id": "pv_erp_t3",
+  "type": "ui-text",
+  "z": "2cfd559beefc984b",
+  "group": "pv_g_erp",
+  "order": 3,
+  "width": 0,
+  "height": 0,
+  "name": "Prioridad",
+  "label": "Prioridad",
+  "format": "{{msg.payload}}",
+  "layout": "row-spread",
+  "style": false,
+  "font": "",
+  "fontSize": 16,
+  "color": "#717171",
+  "wrapText": false,
+  "className": "",
+  "value": "payload",
+  "valueType": "msg",
+  "x": 650,
+  "y": 1140,
+  "wires": []
+ },
+ {
+  "id": "pv_erp_t4",
+  "type": "ui-text",
+  "z": "2cfd559beefc984b",
+  "group": "pv_g_erp",
+  "order": 4,
+  "width": 0,
+  "height": 0,
+  "name": "Motivo",
+  "label": "Motivo",
+  "format": "{{msg.payload}}",
+  "layout": "row-spread",
+  "style": false,
+  "font": "",
+  "fontSize": 16,
+  "color": "#717171",
+  "wrapText": true,
+  "className": "",
+  "value": "payload",
+  "valueType": "msg",
+  "x": 650,
+  "y": 1180,
+  "wires": []
+ },
+ {
+  "id": "pv_erp_t5",
+  "type": "ui-text",
+  "z": "2cfd559beefc984b",
+  "group": "pv_g_erp",
+  "order": 5,
+  "width": 0,
+  "height": 0,
+  "name": "Creada",
+  "label": "Creada",
+  "format": "{{msg.payload}}",
+  "layout": "row-spread",
+  "style": false,
+  "font": "",
+  "fontSize": 16,
+  "color": "#717171",
+  "wrapText": false,
+  "className": "",
+  "value": "payload",
+  "valueType": "msg",
+  "x": 650,
+  "y": 1220,
+  "wires": []
+ }
+]

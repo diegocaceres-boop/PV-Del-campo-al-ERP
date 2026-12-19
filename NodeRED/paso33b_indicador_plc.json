@@ -1,0 +1,95 @@
+[
+ {
+  "id": "pv_plc_i",
+  "type": "inject",
+  "z": "2cfd559beefc984b",
+  "name": "cada 2 s",
+  "props": [
+   {
+    "p": "requestTimeout",
+    "v": "1500",
+    "vt": "num"
+   }
+  ],
+  "repeat": "2",
+  "crontab": "",
+  "once": true,
+  "onceDelay": "1",
+  "topic": "",
+  "x": 170,
+  "y": 1340,
+  "wires": [
+   [
+    "pv_plc_h"
+   ]
+  ]
+ },
+ {
+  "id": "pv_plc_h",
+  "type": "http request",
+  "z": "2cfd559beefc984b",
+  "name": "GET /api/estado",
+  "method": "GET",
+  "ret": "obj",
+  "paytoqs": "ignore",
+  "url": "http://192.168.1.64:8096/api/estado",
+  "tls": "",
+  "persist": false,
+  "proxy": "",
+  "insecureHTTPParser": false,
+  "authType": "",
+  "senderr": false,
+  "headers": [],
+  "x": 360,
+  "y": 1340,
+  "wires": [
+   [
+    "pv_plc_f"
+   ]
+  ]
+ },
+ {
+  "id": "pv_plc_f",
+  "type": "function",
+  "z": "2cfd559beefc984b",
+  "name": "estado del PLC",
+  "func": "// Estado del enlace pasarela-PLC: la pasarela del banco no lo refleja en el StatusCode\n// de OPC UA (sigue en Good con el ultimo valor), pero si en su estado HTTP.\nconst p = msg.payload;\nlet texto;\nif (p && typeof p === 'object' && typeof p.plc === 'boolean') {\n    texto = p.plc ? 'EN LÍNEA' : '⚠ SIN COMUNICACIÓN';\n} else {\n    texto = '⚠ PASARELA SIN RESPUESTA';      // timeout o error de red: payload es texto\n}\nif (texto === context.get('ultimo')) { return null; }   // solo avisa cuando cambia\ncontext.set('ultimo', texto);\nconst hora = new Date().toLocaleTimeString('es-EC', {timeZone: 'America/Guayaquil', hourCycle: 'h23'});\nnode.status({fill: texto === 'EN LÍNEA' ? 'green' : 'red', shape: 'dot', text: texto + ' desde ' + hora});\nreturn { payload: texto + ' desde ' + hora };\n",
+  "outputs": 1,
+  "timeout": 0,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "x": 560,
+  "y": 1340,
+  "wires": [
+   [
+    "pv_plc_t"
+   ]
+  ]
+ },
+ {
+  "id": "pv_plc_t",
+  "type": "ui-text",
+  "z": "2cfd559beefc984b",
+  "group": "pv_g_bom",
+  "order": 7,
+  "width": 0,
+  "height": 0,
+  "name": "PLC (vía pasarela)",
+  "label": "PLC (vía pasarela)",
+  "format": "{{msg.payload}}",
+  "layout": "row-spread",
+  "style": false,
+  "font": "",
+  "fontSize": 16,
+  "color": "#717171",
+  "wrapText": true,
+  "className": "",
+  "value": "payload",
+  "valueType": "msg",
+  "x": 770,
+  "y": 1340,
+  "wires": []
+ }
+]

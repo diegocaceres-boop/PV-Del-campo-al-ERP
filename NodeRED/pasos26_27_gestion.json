@@ -1,0 +1,232 @@
+[
+ {
+  "id": "pg_c1",
+  "type": "comment",
+  "name": "Paso 26: login en Odoo (JSON-RPC, common.login) → uid en el contexto del flujo",
+  "info": "",
+  "x": 330,
+  "y": 40,
+  "wires": []
+ },
+ {
+  "id": "pg_i1",
+  "type": "inject",
+  "name": "al arrancar",
+  "props": [
+   {
+    "p": "payload"
+   }
+  ],
+  "repeat": "",
+  "crontab": "",
+  "once": true,
+  "onceDelay": "3",
+  "topic": "",
+  "payload": "",
+  "payloadType": "date",
+  "x": 130,
+  "y": 100,
+  "wires": [
+   [
+    "pg_f1"
+   ]
+  ]
+ },
+ {
+  "id": "pg_f1",
+  "type": "function",
+  "name": "preparar login",
+  "func": "// Paso 26: autenticarse en Odoo por JSON-RPC (servicio common, metodo login).\n// Base, usuario y clave: los de la guia para el entorno local de prueba del banco.\nconst odoo = { db: 'banco', user: 'admin', pass: 'CAMBIAR_CLAVE' };\nflow.set('odoo', odoo);\nmsg.payload = {\n    jsonrpc: '2.0', method: 'call', id: 1,\n    params: { service: 'common', method: 'login', args: [odoo.db, odoo.user, odoo.pass] }\n};\nreturn msg;",
+  "outputs": 1,
+  "timeout": 0,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "x": 310,
+  "y": 100,
+  "wires": [
+   [
+    "pg_h1"
+   ]
+  ]
+ },
+ {
+  "id": "pg_h1",
+  "type": "http request",
+  "name": "POST /jsonrpc",
+  "method": "POST",
+  "ret": "obj",
+  "paytoqs": "ignore",
+  "url": "http://192.168.1.63:8069/jsonrpc",
+  "tls": "",
+  "persist": false,
+  "proxy": "",
+  "insecureHTTPParser": false,
+  "authType": "",
+  "senderr": false,
+  "headers": [
+   {
+    "keyType": "Content-Type",
+    "keyValue": "",
+    "valueType": "other",
+    "valueValue": "application/json"
+   }
+  ],
+  "x": 500,
+  "y": 100,
+  "wires": [
+   [
+    "pg_f2"
+   ]
+  ]
+ },
+ {
+  "id": "pg_f2",
+  "type": "function",
+  "name": "guardar uid",
+  "func": "// Paso 26: la respuesta trae en result el uid (numero de usuario). Se guarda una vez.\nconst r = msg.payload;\nif (r.error || !r.result) {\n    node.status({fill: 'red', shape: 'ring', text: 'login fallido'});\n    node.error('Odoo: ' + JSON.stringify(r.error || r), msg);\n    return null;\n}\nflow.set('uid', r.result);\nnode.status({fill: 'green', shape: 'dot', text: 'uid = ' + r.result});\nreturn msg;",
+  "outputs": 1,
+  "timeout": 0,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "x": 680,
+  "y": 100,
+  "wires": [
+   [
+    "pg_d1"
+   ]
+  ]
+ },
+ {
+  "id": "pg_d1",
+  "type": "debug",
+  "name": "login",
+  "active": true,
+  "tosidebar": true,
+  "console": false,
+  "tostatus": false,
+  "complete": "payload",
+  "targetType": "msg",
+  "x": 850,
+  "y": 100,
+  "wires": []
+ },
+ {
+  "id": "pg_c2",
+  "type": "comment",
+  "name": "Paso 27: solicitud a mano (object.execute_kw → maintenance.request.create)",
+  "info": "",
+  "x": 320,
+  "y": 180,
+  "wires": []
+ },
+ {
+  "id": "pg_i2",
+  "type": "inject",
+  "name": "crear solicitud de prueba",
+  "props": [
+   {
+    "p": "payload"
+   }
+  ],
+  "repeat": "",
+  "crontab": "",
+  "once": false,
+  "onceDelay": "",
+  "topic": "",
+  "payload": "",
+  "payloadType": "date",
+  "x": 170,
+  "y": 240,
+  "wires": [
+   [
+    "pg_f3"
+   ]
+  ]
+ },
+ {
+  "id": "pg_f3",
+  "type": "function",
+  "name": "crear solicitud",
+  "func": "// Paso 27: crear una solicitud a mano (servicio object, metodo execute_kw, create).\nconst o = flow.get('odoo'), uid = flow.get('uid');\nif (!uid) { node.warn('Aun no hay uid: falta el login'); return null; }\nconst campos = {\n    name: 'Prueba manual desde Node-RED',      // motivo (unico campo obligatorio)\n    equipment_id: 1,                           // B-101 Bomba de impulsion (Paso 25)\n    maintenance_type: 'corrective',\n    priority: '1',                             // cadena '0' a '3', no entero\n    description: 'Solicitud de prueba del Paso 27, creada por JSON-RPC.'\n};\nmsg.payload = {\n    jsonrpc: '2.0', method: 'call', id: 2,\n    params: { service: 'object', method: 'execute_kw',\n              args: [o.db, uid, o.pass, 'maintenance.request', 'create', [campos]] }\n};\nreturn msg;",
+  "outputs": 1,
+  "timeout": 0,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "x": 380,
+  "y": 240,
+  "wires": [
+   [
+    "pg_h2"
+   ]
+  ]
+ },
+ {
+  "id": "pg_h2",
+  "type": "http request",
+  "name": "POST /jsonrpc",
+  "method": "POST",
+  "ret": "obj",
+  "paytoqs": "ignore",
+  "url": "http://192.168.1.63:8069/jsonrpc",
+  "tls": "",
+  "persist": false,
+  "proxy": "",
+  "insecureHTTPParser": false,
+  "authType": "",
+  "senderr": false,
+  "headers": [
+   {
+    "keyType": "Content-Type",
+    "keyValue": "",
+    "valueType": "other",
+    "valueValue": "application/json"
+   }
+  ],
+  "x": 570,
+  "y": 240,
+  "wires": [
+   [
+    "pg_f4"
+   ]
+  ]
+ },
+ {
+  "id": "pg_f4",
+  "type": "function",
+  "name": "leer respuesta",
+  "func": "// Paso 27: result trae el id de la solicitud creada, o un objeto error con la causa.\nconst r = msg.payload;\nif (r.error) {\n    node.status({fill: 'red', shape: 'ring', text: 'error'});\n    node.error('Odoo: ' + (r.error.data ? r.error.data.message : r.error.message), msg);\n    return null;\n}\nnode.status({fill: 'green', shape: 'dot', text: 'solicitud id ' + r.result});\nmsg.payload = { id: r.result };\nreturn msg;",
+  "outputs": 1,
+  "timeout": 0,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "x": 750,
+  "y": 240,
+  "wires": [
+   [
+    "pg_d2"
+   ]
+  ]
+ },
+ {
+  "id": "pg_d2",
+  "type": "debug",
+  "name": "respuesta",
+  "active": true,
+  "tosidebar": true,
+  "console": false,
+  "tostatus": false,
+  "complete": "payload",
+  "targetType": "msg",
+  "x": 920,
+  "y": 240,
+  "wires": []
+ }
+]

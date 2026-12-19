@@ -1,0 +1,735 @@
+[
+    {
+        "id": "b2ea10ebe5b9a46e",
+        "type": "tab",
+        "label": "Gestión",
+        "disabled": false,
+        "info": "",
+        "env": []
+    },
+    {
+        "id": "pg_c1",
+        "type": "comment",
+        "z": "b2ea10ebe5b9a46e",
+        "name": "Paso 26: login en Odoo (JSON-RPC, common.login) → uid en el contexto del flujo",
+        "info": "",
+        "x": 380,
+        "y": 100,
+        "wires": []
+    },
+    {
+        "id": "pg_i1",
+        "type": "inject",
+        "z": "b2ea10ebe5b9a46e",
+        "name": "al arrancar",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": true,
+        "onceDelay": "3",
+        "topic": "",
+        "payload": "",
+        "payloadType": "date",
+        "x": 180,
+        "y": 160,
+        "wires": [
+            [
+                "pg_f1"
+            ]
+        ]
+    },
+    {
+        "id": "pg_f1",
+        "type": "function",
+        "z": "b2ea10ebe5b9a46e",
+        "name": "preparar login",
+        "func": "// Paso 26: autenticarse en Odoo por JSON-RPC (servicio common, metodo login).\n// Base, usuario y clave: los de la guia para el entorno local de prueba del banco.\nconst odoo = { db: 'banco', user: 'admin', pass: 'CAMBIAR_CLAVE' };\nflow.set('odoo', odoo);\nmsg.payload = {\n    jsonrpc: '2.0', method: 'call', id: 1,\n    params: { service: 'common', method: 'login', args: [odoo.db, odoo.user, odoo.pass] }\n};\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 200,
+        "y": 220,
+        "wires": [
+            [
+                "pg_h1"
+            ]
+        ]
+    },
+    {
+        "id": "pg_h1",
+        "type": "http request",
+        "z": "b2ea10ebe5b9a46e",
+        "name": "POST /jsonrpc",
+        "method": "POST",
+        "ret": "obj",
+        "paytoqs": "ignore",
+        "url": "http://192.168.1.63:8069/jsonrpc",
+        "tls": "",
+        "persist": false,
+        "proxy": "",
+        "insecureHTTPParser": false,
+        "authType": "",
+        "senderr": false,
+        "headers": [
+            {
+                "keyType": "Content-Type",
+                "keyValue": "",
+                "valueType": "other",
+                "valueValue": "application/json"
+            }
+        ],
+        "x": 420,
+        "y": 160,
+        "wires": [
+            [
+                "pg_f2"
+            ]
+        ]
+    },
+    {
+        "id": "pg_f2",
+        "type": "function",
+        "z": "b2ea10ebe5b9a46e",
+        "name": "guardar uid",
+        "func": "// Paso 26: la respuesta trae en result el uid (numero de usuario). Se guarda una vez.\nconst r = msg.payload;\nif (r.error || !r.result) {\n    node.status({fill: 'red', shape: 'ring', text: 'login fallido'});\n    node.error('Odoo: ' + JSON.stringify(r.error || r), msg);\n    return null;\n}\nflow.set('uid', r.result);\nnode.status({fill: 'green', shape: 'dot', text: 'uid = ' + r.result});\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 430,
+        "y": 220,
+        "wires": [
+            [
+                "pg_d1"
+            ]
+        ]
+    },
+    {
+        "id": "pg_d1",
+        "type": "debug",
+        "z": "b2ea10ebe5b9a46e",
+        "name": "login",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "x": 610,
+        "y": 220,
+        "wires": []
+    },
+    {
+        "id": "pg_c2",
+        "type": "comment",
+        "z": "b2ea10ebe5b9a46e",
+        "name": "Paso 27: solicitud a mano (object.execute_kw → maintenance.request.create)",
+        "info": "",
+        "x": 370,
+        "y": 300,
+        "wires": []
+    },
+    {
+        "id": "pg_i2",
+        "type": "inject",
+        "z": "b2ea10ebe5b9a46e",
+        "name": "crear solicitud de prueba",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": "",
+        "topic": "",
+        "payload": "",
+        "payloadType": "date",
+        "x": 220,
+        "y": 360,
+        "wires": [
+            [
+                "pg_f3"
+            ]
+        ]
+    },
+    {
+        "id": "pg_f3",
+        "type": "function",
+        "z": "b2ea10ebe5b9a46e",
+        "name": "crear solicitud",
+        "func": "// Paso 27: crear una solicitud a mano (servicio object, metodo execute_kw, create).\nconst o = flow.get('odoo'), uid = flow.get('uid');\nif (!uid) { node.warn('Aun no hay uid: falta el login'); return null; }\nconst campos = {\n    name: 'Prueba manual desde Node-RED',      // motivo (unico campo obligatorio)\n    equipment_id: 1,                           // B-101 Bomba de impulsion (Paso 25)\n    maintenance_type: 'corrective',\n    priority: '1',                             // cadena '0' a '3', no entero\n    description: 'Solicitud de prueba del Paso 27, creada por JSON-RPC.'\n};\nmsg.payload = {\n    jsonrpc: '2.0', method: 'call', id: 2,\n    params: { service: 'object', method: 'execute_kw',\n              args: [o.db, uid, o.pass, 'maintenance.request', 'create', [campos]] }\n};\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 240,
+        "y": 420,
+        "wires": [
+            [
+                "pg_h2"
+            ]
+        ]
+    },
+    {
+        "id": "pg_h2",
+        "type": "http request",
+        "z": "b2ea10ebe5b9a46e",
+        "name": "POST /jsonrpc",
+        "method": "POST",
+        "ret": "obj",
+        "paytoqs": "ignore",
+        "url": "http://192.168.1.63:8069/jsonrpc",
+        "tls": "",
+        "persist": false,
+        "proxy": "",
+        "insecureHTTPParser": false,
+        "authType": "",
+        "senderr": false,
+        "headers": [
+            {
+                "keyType": "Content-Type",
+                "keyValue": "",
+                "valueType": "other",
+                "valueValue": "application/json"
+            }
+        ],
+        "x": 520,
+        "y": 360,
+        "wires": [
+            [
+                "pg_f4"
+            ]
+        ]
+    },
+    {
+        "id": "pg_f4",
+        "type": "function",
+        "z": "b2ea10ebe5b9a46e",
+        "name": "leer respuesta",
+        "func": "// Paso 27: result trae el id de la solicitud creada, o un objeto error con la causa.\nconst r = msg.payload;\nif (r.error) {\n    node.status({fill: 'red', shape: 'ring', text: 'error'});\n    node.error('Odoo: ' + (r.error.data ? r.error.data.message : r.error.message), msg);\n    return null;\n}\nnode.status({fill: 'green', shape: 'dot', text: 'solicitud id ' + r.result});\nmsg.payload = { id: r.result };\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 520,
+        "y": 420,
+        "wires": [
+            [
+                "pg_d2"
+            ]
+        ]
+    },
+    {
+        "id": "pg_d2",
+        "type": "debug",
+        "z": "b2ea10ebe5b9a46e",
+        "name": "respuesta",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "x": 700,
+        "y": 420,
+        "wires": []
+    },
+    {
+        "id": "pg_c3",
+        "type": "comment",
+        "z": "b2ea10ebe5b9a46e",
+        "name": "Al arrancar: ID de cada equipo por su TAG (search_read)",
+        "info": "",
+        "x": 1130,
+        "y": 90,
+        "wires": []
+    },
+    {
+        "id": "pg_i3",
+        "type": "inject",
+        "z": "b2ea10ebe5b9a46e",
+        "name": "al arrancar (+6 s)",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": true,
+        "onceDelay": "6",
+        "topic": "",
+        "payload": "",
+        "payloadType": "date",
+        "x": 1030,
+        "y": 140,
+        "wires": [
+            [
+                "pg_f5"
+            ]
+        ]
+    },
+    {
+        "id": "pg_f5",
+        "type": "function",
+        "z": "b2ea10ebe5b9a46e",
+        "name": "buscar equipos",
+        "func": "// Al arrancar: buscar el ID de cada equipo por su TAG (no se escriben IDs a mano).\nconst o = flow.get('odoo'), uid = flow.get('uid');\nif (!uid) { node.warn('Aun no hay uid: falta el login'); return null; }\nmsg.payload = { jsonrpc: '2.0', method: 'call', id: 3,\n    params: { service: 'object', method: 'execute_kw',\n        args: [o.db, uid, o.pass, 'maintenance.equipment', 'search_read',\n               [['|', ['name', '=like', 'B-101%'], ['name', '=like', 'TR-01%']]],\n               { fields: ['name'] }] } };\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 1230,
+        "y": 140,
+        "wires": [
+            [
+                "pg_h3"
+            ]
+        ]
+    },
+    {
+        "id": "pg_h3",
+        "type": "http request",
+        "z": "b2ea10ebe5b9a46e",
+        "name": "POST /jsonrpc",
+        "method": "POST",
+        "ret": "obj",
+        "paytoqs": "ignore",
+        "url": "http://192.168.1.63:8069/jsonrpc",
+        "tls": "",
+        "persist": false,
+        "proxy": "",
+        "insecureHTTPParser": false,
+        "authType": "",
+        "senderr": false,
+        "headers": [
+            {
+                "keyType": "Content-Type",
+                "keyValue": "",
+                "valueType": "other",
+                "valueValue": "application/json"
+            }
+        ],
+        "x": 1410,
+        "y": 140,
+        "wires": [
+            [
+                "pg_f6"
+            ]
+        ]
+    },
+    {
+        "id": "pg_f6",
+        "type": "function",
+        "z": "b2ea10ebe5b9a46e",
+        "name": "guardar IDs",
+        "func": "// Guarda { 'B-101': id, 'TR-01': id } en el contexto del flujo.\nconst r = msg.payload;\nif (r.error || !Array.isArray(r.result)) { node.error('Odoo: ' + JSON.stringify(r.error || r), msg); return null; }\nconst eq = {};\nfor (const e of r.result) { eq[e.name.split(' ')[0]] = e.id; }\nflow.set('equipos', eq);\nnode.status({fill: 'green', shape: 'dot', text: 'B-101 = ' + eq['B-101'] + ', TR-01 = ' + eq['TR-01']});\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 1580,
+        "y": 140,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "pg_c4",
+        "type": "comment",
+        "z": "b2ea10ebe5b9a46e",
+        "name": "Paso 29: reglas R1 (bomba, OPC UA) y R2 (tanque, LoRaWAN)",
+        "info": "",
+        "x": 1140,
+        "y": 210,
+        "wires": []
+    },
+    {
+        "id": "pg_i4",
+        "type": "inject",
+        "z": "b2ea10ebe5b9a46e",
+        "name": "suscribir al arrancar",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": true,
+        "onceDelay": "2",
+        "topic": "",
+        "payload": "",
+        "payloadType": "date",
+        "x": 1030,
+        "y": 280,
+        "wires": [
+            [
+                "pg_it1",
+                "pg_it2"
+            ]
+        ]
+    },
+    {
+        "id": "pg_it1",
+        "type": "OpcUa-Item",
+        "z": "b2ea10ebe5b9a46e",
+        "item": "ns=2;s=Bombeo.Alarma",
+        "datatype": "Boolean",
+        "value": "",
+        "name": "Alarma",
+        "x": 1220,
+        "y": 260,
+        "wires": [
+            [
+                "pg_cli"
+            ]
+        ]
+    },
+    {
+        "id": "pg_it2",
+        "type": "OpcUa-Item",
+        "z": "b2ea10ebe5b9a46e",
+        "item": "ns=2;s=Bombeo.Presion",
+        "datatype": "UInt16",
+        "value": "",
+        "name": "Presion",
+        "x": 1220,
+        "y": 300,
+        "wires": [
+            [
+                "pg_cli"
+            ]
+        ]
+    },
+    {
+        "id": "pg_cli",
+        "type": "OpcUa-Client",
+        "z": "b2ea10ebe5b9a46e",
+        "endpoint": "pv_ep",
+        "action": "subscribe",
+        "deadbandtype": "a",
+        "deadbandvalue": 1,
+        "time": 500,
+        "timeUnit": "ms",
+        "certificate": "n",
+        "localfile": "",
+        "localkeyfile": "",
+        "securitymode": "None",
+        "securitypolicy": "None",
+        "useTransport": false,
+        "maxChunkCount": 1,
+        "maxMessageSize": 8192,
+        "receiveBufferSize": 8192,
+        "sendBufferSize": 8192,
+        "setstatusandtime": false,
+        "keepsessionalive": true,
+        "name": "suscripcion 500 ms",
+        "applicationName": "",
+        "applicationUri": "",
+        "x": 1420,
+        "y": 280,
+        "wires": [
+            [
+                "pg_r1"
+            ],
+            [],
+            []
+        ]
+    },
+    {
+        "id": "pg_r1",
+        "type": "function",
+        "z": "b2ea10ebe5b9a46e",
+        "name": "R1: alarma 10 s",
+        "func": "// Regla R1 (bomba): Bombeo.Alarma en true durante 10 s seguidos.\n// La suscripcion OPC UA solo avisa cuando el valor cambia: un temporizador cuenta los 10 s\n// y se cancela si la alarma vuelve a false antes de tiempo.\nif (msg.topic === 'ns=2;s=Bombeo.Presion') { context.set('presion', msg.payload); return null; }\nif (msg.topic !== 'ns=2;s=Bombeo.Alarma') { return null; }\nlet t = context.get('timer');\nif (msg.payload === true) {\n    if (!t) {\n        node.status({fill: 'yellow', shape: 'ring', text: 'alarma: contando 10 s'});\n        t = setTimeout(() => {\n            context.set('timer', null);\n            const bar = Math.round((context.get('presion') || 0) * 1000 / 1023) / 100;\n            node.status({fill: 'red', shape: 'dot', text: 'R1 disparada'});\n            node.send({ sol: { regla: 'R1', equipo: 'B-101', prioridad: '3',\n                motivo: 'Sobrepresión en B-101: alarma 10 s seguidos (' + bar + ' bar)',\n                detalle: 'Regla R1. Bombeo.Alarma (OPC UA) en true durante 10 s; presión ' + bar +\n                         ' bar (' + context.get('presion') + ' cuentas). Umbral de alarma 818 cuentas (8,0 bar).' } });\n        }, 10000);\n        context.set('timer', t);\n    }\n} else {\n    if (t) { clearTimeout(t); context.set('timer', null); }\n    node.status({fill: 'green', shape: 'dot', text: 'normal'});\n}\nreturn null;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "const t = context.get('timer'); if (t) { clearTimeout(t); }",
+        "libs": [],
+        "x": 1680,
+        "y": 310,
+        "wires": [
+            [
+                "pg_f7"
+            ]
+        ]
+    },
+    {
+        "id": "pg_mi",
+        "type": "mqtt in",
+        "z": "b2ea10ebe5b9a46e",
+        "name": "ascendente ChirpStack",
+        "topic": "application/+/device/+/event/up",
+        "qos": "0",
+        "datatype": "json",
+        "broker": "broker",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 1000,
+        "y": 350,
+        "wires": [
+            [
+                "pg_sw"
+            ]
+        ]
+    },
+    {
+        "id": "pg_sw",
+        "type": "switch",
+        "z": "b2ea10ebe5b9a46e",
+        "name": "alarma_temp es true",
+        "property": "payload.object.alarma_temp",
+        "propertyType": "msg",
+        "rules": [
+            {
+                "t": "true"
+            }
+        ],
+        "checkall": "true",
+        "repair": false,
+        "outputs": 1,
+        "x": 1240,
+        "y": 350,
+        "wires": [
+            [
+                "pg_r2"
+            ]
+        ]
+    },
+    {
+        "id": "pg_r2",
+        "type": "function",
+        "z": "b2ea10ebe5b9a46e",
+        "name": "R2: temperatura",
+        "func": "// Regla R2 (tanque): un ascendente con alarma_temp en true.\nconst d = msg.payload.object;\nreturn { sol: { regla: 'R2', equipo: 'TR-01', prioridad: '2',\n    motivo: 'Temperatura fuera de rango en TR-01: ' + d.temperatura + ' °C',\n    detalle: 'Regla R2. Ascendente LoRaWAN (fCnt ' + msg.payload.fCnt + ', ' + d.ts_iso +\n             ') con alarma_temp en true: ' + d.temperatura + ' °C, fuera de [5, 30] °C.' } };",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 1440,
+        "y": 350,
+        "wires": [
+            [
+                "pg_f7"
+            ]
+        ]
+    },
+    {
+        "id": "pg_c5",
+        "type": "comment",
+        "z": "b2ea10ebe5b9a46e",
+        "name": "Paso 28: antirrepetición (search_count de abiertas) → create → planta/erp/solicitud",
+        "info": "",
+        "x": 1190,
+        "y": 420,
+        "wires": []
+    },
+    {
+        "id": "pg_f7",
+        "type": "function",
+        "z": "b2ea10ebe5b9a46e",
+        "name": "¿hay abierta?",
+        "func": "// Paso 28: antes de crear, contar solicitudes ABIERTAS de ese equipo\n// (equipo = el de la regla y etapa que no es de cierre: stage_id.done = false).\nconst o = flow.get('odoo'), uid = flow.get('uid'), eq = flow.get('equipos') || {};\nconst s = msg.sol, id = eq[s.equipo];\nif (!uid || !id) { node.warn('Falta el login o el ID de ' + s.equipo); return null; }\n// Candado: si ya hay una consulta en curso para este equipo, se ignora este disparo.\nif (flow.get('ocupado_' + s.equipo)) { return null; }\nflow.set('ocupado_' + s.equipo, true);\ns.equipment_id = id;\nmsg.payload = { jsonrpc: '2.0', method: 'call', id: 4,\n    params: { service: 'object', method: 'execute_kw',\n        args: [o.db, uid, o.pass, 'maintenance.request', 'search_count',\n               [[['equipment_id', '=', id], ['stage_id.done', '=', false]]]] } };\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 1050,
+        "y": 480,
+        "wires": [
+            [
+                "pg_h4"
+            ]
+        ]
+    },
+    {
+        "id": "pg_h4",
+        "type": "http request",
+        "z": "b2ea10ebe5b9a46e",
+        "name": "POST /jsonrpc",
+        "method": "POST",
+        "ret": "obj",
+        "paytoqs": "ignore",
+        "url": "http://192.168.1.63:8069/jsonrpc",
+        "tls": "",
+        "persist": false,
+        "proxy": "",
+        "insecureHTTPParser": false,
+        "authType": "",
+        "senderr": false,
+        "headers": [
+            {
+                "keyType": "Content-Type",
+                "keyValue": "",
+                "valueType": "other",
+                "valueValue": "application/json"
+            }
+        ],
+        "x": 1230,
+        "y": 480,
+        "wires": [
+            [
+                "pg_f8"
+            ]
+        ]
+    },
+    {
+        "id": "pg_f8",
+        "type": "function",
+        "z": "b2ea10ebe5b9a46e",
+        "name": "decidir y crear",
+        "func": "// Paso 28: si hay alguna abierta, no se crea. Si no, se arma el create.\nconst r = msg.payload, s = msg.sol;\nif (r.error) { flow.set('ocupado_' + s.equipo, false); node.error('Odoo: ' + JSON.stringify(r.error), msg); return null; }\nif (r.result > 0) {\n    flow.set('ocupado_' + s.equipo, false);\n    node.status({fill: 'grey', shape: 'ring', text: s.equipo + ': ya hay ' + r.result + ' abierta, no se crea (' + new Date().toLocaleTimeString('es-EC', {timeZone: 'America/Guayaquil', hourCycle: 'h23'}) + ')'});\n    node.warn(s.equipo + ': ya hay ' + r.result + ' abierta, no se crea');\n    return null;\n}\nconst o = flow.get('odoo'), uid = flow.get('uid');\nmsg.payload = { jsonrpc: '2.0', method: 'call', id: 5,\n    params: { service: 'object', method: 'execute_kw',\n        args: [o.db, uid, o.pass, 'maintenance.request', 'create', [{\n            name: s.motivo, equipment_id: s.equipment_id, maintenance_type: 'corrective',\n            priority: s.prioridad, description: s.detalle }]] } };\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 1410,
+        "y": 480,
+        "wires": [
+            [
+                "pg_h5"
+            ]
+        ]
+    },
+    {
+        "id": "pg_h5",
+        "type": "http request",
+        "z": "b2ea10ebe5b9a46e",
+        "name": "POST /jsonrpc",
+        "method": "POST",
+        "ret": "obj",
+        "paytoqs": "ignore",
+        "url": "http://192.168.1.63:8069/jsonrpc",
+        "tls": "",
+        "persist": false,
+        "proxy": "",
+        "insecureHTTPParser": false,
+        "authType": "",
+        "senderr": false,
+        "headers": [
+            {
+                "keyType": "Content-Type",
+                "keyValue": "",
+                "valueType": "other",
+                "valueValue": "application/json"
+            }
+        ],
+        "x": 1240,
+        "y": 600,
+        "wires": [
+            [
+                "pg_f9"
+            ]
+        ]
+    },
+    {
+        "id": "pg_f9",
+        "type": "function",
+        "z": "b2ea10ebe5b9a46e",
+        "name": "solicitud creada",
+        "func": "// Solicitud creada: se publica en planta/erp/solicitud (y la ve el grupo ERP del tablero).\nconst r = msg.payload, s = msg.sol;\nflow.set('ocupado_' + s.equipo, false);\nif (r.error) { node.error('Odoo: ' + JSON.stringify(r.error), msg); return null; }\nconst hora = new Date().toLocaleTimeString('es-EC', {timeZone: 'America/Guayaquil', hourCycle: 'h23'});\nnode.status({fill: 'green', shape: 'dot', text: s.regla + ': solicitud ' + r.result + ' (' + hora + ')'});\nmsg.topic = 'planta/erp/solicitud';\nmsg.payload = { id: r.result, regla: s.regla, equipo: s.equipo, prioridad: s.prioridad, motivo: s.motivo, hora: hora };\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 1440,
+        "y": 600,
+        "wires": [
+            [
+                "pg_mo",
+                "pg_d3"
+            ]
+        ]
+    },
+    {
+        "id": "pg_mo",
+        "type": "mqtt out",
+        "z": "b2ea10ebe5b9a46e",
+        "name": "planta/erp/solicitud",
+        "topic": "",
+        "qos": "1",
+        "retain": "true",
+        "respTopic": "",
+        "contentType": "",
+        "userProps": "",
+        "correl": "",
+        "expiry": "",
+        "broker": "broker",
+        "x": 1690,
+        "y": 560,
+        "wires": []
+    },
+    {
+        "id": "pg_d3",
+        "type": "debug",
+        "z": "b2ea10ebe5b9a46e",
+        "name": "solicitud",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "x": 1660,
+        "y": 620,
+        "wires": []
+    },
+    {
+        "id": "pv_ep",
+        "type": "OpcUa-Endpoint",
+        "name": "Pasarela OPC UA del banco",
+        "endpoint": "opc.tcp://192.168.1.64:4841/banco/",
+        "secpol": "None",
+        "secmode": "None",
+        "none": true,
+        "login": false,
+        "usercert": false,
+        "usercertificate": "",
+        "userprivatekey": ""
+    },
+    {
+        "id": "broker",
+        "type": "mqtt-broker",
+        "name": "Broker del laboratorio",
+        "broker": "192.168.1.50",
+        "port": "1883",
+        "clientid": "nodered-alumno",
+        "autoConnect": true,
+        "usetls": false,
+        "protocolVersion": "4",
+        "keepalive": "60",
+        "cleansession": true
+    }
+]

@@ -1,0 +1,588 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{url}
+\usepackage[hidelinks,hypertexnames=false]{hyperref}
+\usepackage{array}
+\usepackage{placeins}
+\usepackage{float}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+
+% Listados de codigo para los anexos.
+\usepackage{listings}
+\lstset{
+  basicstyle=\ttfamily\scriptsize,
+  keywordstyle=\color{blue!60!black}\bfseries,
+  commentstyle=\color{green!40!black},
+  stringstyle=\color{red!60!black},
+  frame=single, rulecolor=\color{gray!60},
+  breaklines=true, columns=fullflexible, keepspaces=true,
+  showstringspaces=false, numbers=left, numberstyle=\tiny\color{gray},
+  numbersep=4pt, xleftmargin=10pt, captionpos=t,
+  inputencoding=utf8, extendedchars=true
+}
+\renewcommand{\lstlistingname}{Listado}
+
+
+% Marca de contenido pendiente.
+\newcommand{\pend}[1]{\textcolor{red}{#1}}
+% Captura del banco: si aun no existe, muestra un recuadro con el nombre esperado.
+\newcommand{\simfig}[4][0.92\linewidth]{%
+\begin{figure}[!htbp]
+\centering
+\IfFileExists{Figures/#2.png}{\includegraphics[width=#1]{Figures/#2.png}}{%
+\fbox{\parbox[c][2.6cm][c]{0.92\linewidth}{\centering\pend{Pendiente: \texttt{\detokenize{Figures/#2.png}}}}}}
+\caption{#3}
+\label{#4}
+\end{figure}}
+
+
+% Imagen o, si aun no existe, recuadro con el nombre esperado.
+\newcommand{\img}[2]{%
+\IfFileExists{Figures/#2.png}{\includegraphics[width=#1]{Figures/#2.png}}{%
+\fbox{\parbox[c][2cm][c]{#1}{\centering\pend{\scriptsize Pendiente: \texttt{\detokenize{#2}}}}}}}
+% Dos capturas lado a lado en una columna.
+\newcommand{\dosfig}[4]{%
+\begin{figure}[!htbp]
+\centering
+\begin{minipage}[t]{0.485\linewidth}\centering\img{\linewidth}{#1}\\[-1pt]{\scriptsize (a)}\end{minipage}\hfill
+\begin{minipage}[t]{0.485\linewidth}\centering\img{\linewidth}{#2}\\[-1pt]{\scriptsize (b)}\end{minipage}
+\caption{#3}
+\label{#4}
+\end{figure}}
+% Dos capturas apiladas en una columna.
+\newcommand{\dosfigv}[5][0.95\linewidth]{%
+\begin{figure}[!htbp]
+\centering
+\img{#1}{#2}\\{\scriptsize (a)}\\[2pt]
+\img{#1}{#3}\\{\scriptsize (b)}
+\caption{#4}
+\label{#5}
+\end{figure}}
+% Captura a todo el ancho de la pagina.
+\newcommand{\anchafig}[3]{%
+\begin{figure*}[!t]
+\centering
+\img{\textwidth}{#1}
+\caption{#2}
+\label{#3}
+\end{figure*}}
+% Dos capturas lado a lado a todo el ancho.
+\newcommand{\dosfigancha}[4]{%
+\begin{figure*}[!t]
+\centering
+\begin{minipage}[t]{0.495\textwidth}\centering\img{\linewidth}{#1}\\{\scriptsize (a)}\end{minipage}\hfill
+\begin{minipage}[t]{0.495\textwidth}\centering\img{\linewidth}{#2}\\{\scriptsize (b)}\end{minipage}
+\caption{#3}
+\label{#4}
+\end{figure*}}
+
+% Mas figuras por pagina y menos texto minimo, para que no queden columnas a medias.
+\renewcommand{\topfraction}{0.9}
+\renewcommand{\bottomfraction}{0.8}
+\renewcommand{\textfraction}{0.07}
+\renewcommand{\floatpagefraction}{0.8}
+\renewcommand{\dbltopfraction}{0.9}
+\renewcommand{\dblfloatpagefraction}{0.8}
+\setcounter{topnumber}{3}
+\setcounter{bottomnumber}{3}
+\setcounter{totalnumber}{6}
+\setcounter{dbltopnumber}{2}
+% En columnas solo de figuras, apilarlas desde arriba en vez de repartirlas a lo alto.
+\makeatletter
+\setlength{\@fptop}{0pt}
+\setlength{\@fpsep}{10pt plus 2pt}
+\setlength{\@fpbot}{0pt plus 1fil}
+\setlength{\@dblfptop}{0pt}
+\setlength{\@dblfpsep}{10pt plus 2pt}
+\setlength{\@dblfpbot}{0pt plus 1fil}
+\makeatother
+\setlength{\intextsep}{6pt plus 2pt minus 2pt}
+\setlength{\abovecaptionskip}{3pt}
+
+\begin{document}
+
+\title{Práctica L10: IIoT de largo alcance con LoRaWAN en el banco virtual 3D}
+
+\author{
+\IEEEauthorblockN{Diego Armando Cáceres Lamar}
+\IEEEauthorblockA{
+\textit{Maestría en Ciencias de la Ingeniería Eléctrica}\\
+\textit{Universidad de Cuenca}\\
+Cuenca, Ecuador\\
+diego.caceres@ucuenca.edu.ec}
+}
+
+\maketitle
+\raggedbottom
+
+\begin{abstract}
+Se llevó por LoRaWAN el registro Modbus que el potenciómetro deja en un Controllino, usando el banco virtual 3D del laboratorio. El ESP32 PLC actuó como maestro Modbus RTU y como nodo de clase~A en US915, sub-banda~2, y un ChirpStack en Docker autenticó el nodo por OTAA, decodificó una trama binaria de 9~B y la publicó por MQTT hacia Node-RED. El tiempo en el aire medido coincidió con la fórmula de Semtech: 56.6~ms en SF7, 205.8~ms en SF9 y 370.7~ms en SF10. En el punto más lejano, a unos 300~m sin línea de vista, SF7 entregó 9 de 20 tramas y SF9 las 20, a cambio de 3.6 veces más tiempo en el aire. La latencia extremo a extremo fue de 1.3~s. Transmitir por excepción con un latido cada 30~min redujo los envíos de 1440 a 48 diarios en régimen estable, un ahorro del 96.7~\%, y elevó la autonomía estimada de 7~meses a 10.7~años.
+\end{abstract}
+
+\begin{IEEEkeywords}
+LoRaWAN, ChirpStack, OTAA, factor de dispersión, Modbus RTU
+\end{IEEEkeywords}
+
+\section{Introducción}
+
+Llevar un dato de planta a kilómetros de distancia, desde un punto sin acometida eléctrica y con un equipo alimentado por pila, es un problema que ni el cableado RS-485 ni el WiFi resuelven: el primero exige tender cable y el segundo consume demasiado y llega a decenas de metros. Las redes LPWAN (\textit{Low Power Wide Area Network}) invierten ese compromiso: alcanzan kilómetros con años de autonomía, a cambio de una tasa muy baja y de latencias de segundos \cite{augustin,adelantado}.
+
+En esta práctica el registro [0] del Controllino, que guarda la lectura de un potenciómetro, viaja por LoRaWAN, y el ESP32 PLC cumple el papel de \textit{pasarela} sobre un autómata legado: lee al PLC por Modbus y publica el dato por radio. Es el patrón con el que la industria conecta a la nube un autómata sin conectividad propia \cite{orellana}. El objetivo fue montar la cadena completa en el banco virtual \cite{guia}, medir el precio del alcance en tiempo en el aire, latencia y energía, y justificar con esos datos qué variables admiten LoRaWAN. La práctica se realizó en modalidad remota, con la pasarela virtual del banco (192.168.1.70), por lo que no se realizó el Reto~2 con hardware Heltec.
+
+\begin{figure*}[t]
+\centering
+\begin{tikzpicture}[
+  bloque/.style={draw,thick,rounded corners=2pt,align=center,minimum height=1.05cm,text width=2.45cm,font=\footnotesize},
+  flecha/.style={-{Latex[length=2mm]},thick},
+  etiq/.style={font=\scriptsize,above}]
+\node[bloque] (plc) {Controllino\\esclavo Modbus 1};
+\node[bloque,right=0.9cm of plc] (nodo) {ESP32 PLC 14\\nodo clase A\\RN2903};
+\node[bloque,right=0.9cm of nodo] (gw) {Pasarela HT-M7603\\192.168.1.70};
+\node[bloque,right=0.9cm of gw] (cs) {ChirpStack\\bridge 192.168.1.80};
+\node[bloque,right=0.9cm of cs] (nr) {Node-RED\\broker 192.168.1.50};
+\draw[flecha] (plc) -- node[etiq]{RS-485} (nodo);
+\draw[flecha] (nodo) -- node[etiq]{LoRa RF} (gw);
+\draw[flecha] (gw) -- node[etiq]{UDP 1700} (cs);
+\draw[flecha] (cs) -- node[etiq]{MQTT} (nr);
+\end{tikzpicture}
+\caption{Arquitectura desplegada en el banco virtual, ruta remota.}
+\label{fig:arq}
+\end{figure*}
+
+\section{Marco teórico}
+
+\subsection{El triángulo LPWAN: alcance, tasa y consumo}
+
+Una radio solo puede optimizar dos de tres atributos: alcance, tasa y consumo. Para llegar más lejos con la misma potencia hay que gastar más energía y más tiempo por bit, y las LPWAN eligen alcance y consumo renunciando a la tasa. Por eso LoRaWAN no sirve para control, por tres razones acumulativas: la latencia es de segundos, el acceso al medio es ALOHA puro, sin turnos ni detección de portadora, y en clase~A la bajada solo existe tras un ascendente \cite{augustin,adelantado}.
+
+\subsection{El factor de dispersión y el tiempo en el aire}
+
+LoRa es una modulación de Semtech por dispersión de espectro con barrido de frecuencia (\textit{chirp}). Cada símbolo recorre todo el ancho de banda $B$ y dura
+\begin{equation}
+T_s = \frac{2^{SF}}{B},
+\label{eq:ts}
+\end{equation}
+de modo que subir el factor de dispersión SF en una unidad duplica el símbolo y mejora la sensibilidad unos 3~dB. El tiempo en el aire de una trama es \cite{semtech_an,sx1276}
+\begin{equation}
+T_{aire} = (n_p + 4.25 + n_{pl})\,T_s,
+\label{eq:taire}
+\end{equation}
+\begin{equation}
+n_{pl} = 8 + \max\!\left(\left\lceil \frac{8PL - 4SF + 28 + 16}{4(SF - 2DE)} \right\rceil (CR + 4),\,0\right),
+\label{eq:npl}
+\end{equation}
+con $n_p=8$ símbolos de preámbulo, $PL$ la carga física completa en bytes, $CR=1$ para la tasa 4/5, cabecera explícita con CRC, y $DE=1$ solo en SF11 y SF12 a 125~kHz.
+
+\subsection{Arquitectura en estrella de estrellas y clase A}
+
+LoRaWAN, definido por la LoRa Alliance \cite{lorawan104}, organiza la red en estrella de estrellas: la pasarela es un puente transparente que reenvía por IP lo que oye; el servidor de red autentica, deduplica y comprueba el contador de trama; y el servidor de aplicación descifra la carga con la AppSKey. Un nodo de clase~A solo abre dos ventanas de recepción, RX1 a 1~s y RX2 a 2~s del fin de cada ascendente, así que un mando que llega después debe esperar al siguiente envío.
+
+\subsection{Unión OTAA, claves de sesión y contador FCnt}
+
+En la activación OTAA, el nodo envía un JoinRequest con su DevEUI, el JoinEUI y un DevNonce, firmado con la AppKey. El servidor verifica el MIC, rechaza los DevNonce repetidos y responde con un JoinAccept cifrado que trae la DevAddr y, en US915, la máscara de canales. Ambos extremos derivan entonces la NwkSKey y la AppSKey; la AppKey nunca viaja por el aire. El contador FCnt protege contra la repetición: el servidor descarta toda trama cuyo FCnt no sea mayor que el último aceptado \cite{lorawan104}.
+
+\subsection{Plan US915, sub-banda 2 y límites de ocupación}
+
+Ecuador usa el plan US915: 64 canales de subida de 125~kHz entre 902.3 y 914.9~MHz, 8 de 500~kHz y 8 de bajada entre 923.3 y 927.5~MHz \cite{rp002}. Una pasarela de 8 canales escucha una sola sub-banda; la del banco usa la sub-banda~2, canales 8 a 15 y 65. Los parámetros regionales fijan además la carga útil máxima por tasa: 11~B en DR0 (SF10), 53~B en DR1 (SF9) y 242~B en DR3 (SF7) \cite{rp002}. La FCC limita a 400~ms la permanencia por canal \cite{fcc}, por lo que SF11 y SF12 quedan excluidos de la subida. El laboratorio impone además un ciclo de trabajo del 1~\%, y The Things Network fija 30~s diarios por dispositivo. El número máximo de mensajes en un periodo $T$ con ocupación $d$ es
+\begin{equation}
+N_{\max} = \left\lfloor \frac{d\,T}{T_{aire}} \right\rfloor .
+\label{eq:nmax}
+\end{equation}
+
+\section{Metodología}
+
+\subsection{Arquitectura y montaje}
+
+La Fig.~\ref{fig:arq} resume la cadena. En el portal del banco se eligió la práctica L10 y se pulsó \textit{Preparar el tablero}, que cableó el bus RS-485, los USB de los dos PLC y el RJ45 de la pasarela al puerto~4 del switch, y levantó ChirpStack en Docker. El potenciómetro P1 se conectó a la entrada A0 del Controllino~1 y el del tablero~2 (P2) a su entrada A1, con los 0~V de los dos tableros unidos (Fig.~\ref{fig:montaje}). Antes de cargar cualquier programa se atornilló la antena de 915~MHz en el conector SMA del ESP32 (Fig.~\ref{fig:antena}). El RN2903 y la propagación son emulados por el banco; la pasarela usa el \textit{packet forwarder} Semtech UDP real, y ChirpStack v4, PostgreSQL y Redis son software real.
+
+\simfig{Tablero}{Montaje en el banco 3D: bus RS-485 entre el Controllino~1 y el ESP32~PLC, potenciómetros P1 (A0) y P2 (A1, desde el tablero~2), antena y pasarela LoRaWAN en el switch.}{fig:montaje}
+
+\simfig[0.8\linewidth]{01_antena_3D}{Antena de 915~MHz conectada en el slot LORA del ESP32 PLC.}{fig:antena}
+
+\subsection{Mapa de registros extendido}
+
+El Controllino actuó como esclavo Modbus RTU (dirección 1, 19\,200~baudios 8N1). Sus registros guardan la temperatura (A0), el nivel (A1) y una palabra de estado con las alarmas, calculadas en el propio PLC (Tabla~\ref{tab:mapa}). El ESP32 los lee con la función~3.
+
+\begin{table}[!htbp]
+\caption{Mapa de registros holding del esclavo (base 0)}
+\label{tab:mapa}
+\centering
+\footnotesize
+\begin{tabular}{clll}
+\hline
+\textbf{Reg.} & \textbf{Fuente} & \textbf{Contenido} & \textbf{Escala} \\
+\hline
+{[0]} & A0, P1 & Temperatura & 0--1023 $\rightarrow$ 0--100~°C \\
+{[1]}--{[7]} & -- & Reservados & -- \\
+{[8]} & A1, P2 & Nivel & 0--1023 $\rightarrow$ 0--100~\% \\
+{[9]} & Estado & b0: T fuera de [5, 30]~°C & 0/1 \\
+ & & b1: nivel fuera de [20, 90]~\% & 0/1 \\
+\hline
+\end{tabular}
+\end{table}
+
+\subsection{Formato de la trama binaria}
+
+El nodo empaqueta los registros en 9~B big-endian (Tabla~\ref{tab:formato}). Con los 13~B de sobrecarga de LoRaWAN (MHDR, FHDR, FPort y MIC), la carga física es de 22~B.
+
+\begin{table}[!htbp]
+\caption{Formato de la carga útil de 9~B}
+\label{tab:formato}
+\centering
+\footnotesize
+\begin{tabular}{llll}
+\hline
+\textbf{Campo} & \textbf{Posición} & \textbf{Origen} & \textbf{Codificación} \\
+\hline
+VER & byte 0, b7--b4 & constante & versión 1 \\
+ALM\_T & byte 0, b3 & [9] b0 & 1 = alarma \\
+ALM\_N & byte 0, b2 & [9] b1 & 1 = alarma \\
+Reservados & byte 0, b1--b0 & -- & 0 \\
+TEMP & bytes 1--2 & [0] & décimas de °C \\
+NIV & bytes 3--4 & [8] & décimas de \% \\
+TS & bytes 5--8 & DS3231 & segundos Unix UTC \\
+\hline
+\end{tabular}
+\end{table}
+
+\subsection{Configuración de ChirpStack}
+
+En ChirpStack \cite{chirpstack} se registró la pasarela \texttt{A84041FFFE1F7603} (Fig.~\ref{fig:gw}); un perfil US915 con la configuración \texttt{us915\_1}, LoRaWAN 1.0.4, OTAA y el decodificador en JavaScript; y el dispositivo \texttt{diego-caceres}, con el DevEUI del nodo, un JoinEUI generado y la AppKey generada en ChirpStack, que solo se muestra con sus últimos dígitos (Fig.~\ref{fig:perfil}).
+
+\simfig[0.8\linewidth]{02_chirpstack_gateway}{Pasarela registrada y activa en ChirpStack.}{fig:gw}
+
+\dosfigv[0.85\linewidth]{03_perfil_codec}{04_dispositivo_otaa}{(a) Perfil de dispositivo con el decodificador. (b) Dispositivo registrado por OTAA, con la AppKey oculta.}{fig:perfil}
+
+\subsection{Procedimiento}
+
+En la Parte~I se cargó en el ESP32 el programa del nodo con \texttt{loraSerial}, el plan \texttt{TTN\_US} y las claves de ChirpStack (Anexo~A). En la Parte~II se reinició el nodo para observar la unión y se provocó un fallo configurando la pasarela en la sub-banda~1. En la Parte~III se comparó la trama hexadecimal con el objeto decodificado. En la Parte~V se montó en Node-RED un flujo \texttt{mqtt in} $\rightarrow$ \texttt{function} $\rightarrow$ \texttt{mqtt out} hacia los tópicos \texttt{planta/lorawan/...}. En el Reto se cargó una variante que transmite por excepción (Anexo~C).
+
+\textit{Parte IV:} se fijó el SF a mano, con el ADR desactivado (SF7 con \texttt{setDR(3)} y SF9 con \texttt{setDR(1)}), y se enviaron 20 ascendentes en cada una de las tres posiciones de la Fig.~\ref{fig:croquis}, elegidas con el selector del portal. Para respetar el 1~\% se envió cada 6~s en SF7 y cada 21~s en SF9. El tiempo en el aire se leyó en la web de la pasarela y el RSSI y la SNR en ChirpStack.
+
+\begin{figure}[!htbp]
+\centering
+\begin{tikzpicture}[font=\scriptsize, >={Latex[length=1.6mm]}]
+\draw[thick] (0,0) rectangle (3.3,2.6);
+\draw[thick] (0,1.3) -- (3.3,1.3);
+\draw[thick] (0,1.38) -- (3.3,1.38);
+\node[anchor=west] at (0.05,2.42) {Edificio};
+\node[anchor=west] at (0.05,1.5) {2 losas};
+\draw[fill=gray!30] (2.55,0.2) rectangle (3.1,0.55);
+\node at (2.82,0.75) {Pasarela};
+\fill (1.0,0.38) circle (2.2pt) node[left=1pt] {P1};
+\draw[<->] (1.08,0.38) -- (2.5,0.38) node[midway,below] {$\approx$5~m};
+\fill (1.0,1.9) circle (2.2pt) node[left=1pt] {P2};
+\draw[<->,dashed] (1.08,1.85) -- (2.7,0.6) node[pos=0.25,above right=-1pt] {$\approx$40~m};
+\fill (6.6,1.9) circle (2.2pt) node[above=1pt] {P3};
+\draw[fill=gray!60] (4.6,0.9) rectangle (5.0,2.4);
+\node[align=center] at (4.8,0.6) {obstáculo};
+\draw[<->,dashed] (3.15,0.5) -- (6.55,1.85) node[pos=0.72,below right=-2pt] {$\approx$300~m};
+\end{tikzpicture}
+\caption{Croquis de las tres posiciones de la Parte~IV: P1 en el laboratorio con línea de vista ($\approx$5~m), P2 en otro piso tras dos losas ($\approx$40~m) y P3 en el exterior sin línea de vista ($\approx$300~m).}
+\label{fig:croquis}
+\end{figure}
+
+\subsection{Cálculos previos e hipótesis}
+
+Con \eqref{eq:ts}--\eqref{eq:npl}, $B=125$~kHz y una carga física de 12~B:
+\begin{itemize}
+\item SF7: $T_s=2^7/125\,000=1.024$~ms; $n_{pl}=8+\lceil(96-28+44)/28\rceil\cdot5=8+4\cdot5=28$; $T_{aire}=(8+4.25+28)\cdot1.024=41.2$~ms.
+\item SF12 ($DE=1$): $T_s=32.768$~ms; $n_{pl}=8+\lceil(96-48+44)/40\rceil\cdot5=8+3\cdot5=23$; $T_{aire}=(12.25+23)\cdot32.768=1155.1$~ms.
+\end{itemize}
+Con \eqref{eq:nmax} y $d\,T=36$~s/h: $\lfloor 36/0.0412\rfloor=873$ mensajes por hora en SF7 y $\lfloor 36/1.1551\rfloor=31$ en SF12. Antes de la sesión se formularon tres hipótesis: (H1) de SF7 a SF10 el tiempo en el aire crece unas $2^3=8$ veces; (H2) LoRaWAN añade 13~B, con una eficiencia de $9/22=40.9$~\%, mucho mejor que la de un JSON equivalente; y (H3) tras reiniciar el nodo, con OTAA el FCnt vuelve a 0 y el servidor lo acepta tras una unión nueva, mientras que con ABP descartaría las tramas.
+
+\section{Resultados}
+
+\subsection{Partes I y II: el nodo, su plan de frecuencias y la unión}
+
+El nodo imprimió su DevEUI y el firmware del RN2903 y completó la unión en el primer intento; el panel de ChirpStack mostró el dispositivo y la pasarela activos (Fig.~\ref{fig:monitor}). La Tabla~\ref{tab:identidad} recoge la identidad del nodo y de la sesión.
+
+\begin{table}[!htbp]
+\caption{Identidad del nodo y de la sesión LoRaWAN (Partes I y II)}
+\label{tab:identidad}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lll}
+\hline
+\textbf{Parámetro} & \textbf{Valor observado} & \textbf{Dónde se leyó} \\
+\hline
+DevEUI (64 bits) & \texttt{0004A30B001F7A01} & Monitor serie (\texttt{hweui}) \\
+JoinEUI (64 bits) & \texttt{0929AE97B39BBAA8} & ChirpStack, \textit{Configuration} \\
+DevAddr, 1.\textsuperscript{a} unión & \texttt{00C4FABF} & ChirpStack, \textit{Events} \\
+DevAddr, 2.\textsuperscript{a} unión & \texttt{0180AC12} & ChirpStack, \textit{Events} \\
+Plan de frecuencias & US915, \texttt{us915\_1} & Perfil de dispositivo \\
+Sub-banda y canales & FSB~2: 8--15 y 65 & Tarjeta del ESP32 \\
+Clase de dispositivo & A & Panel de ChirpStack \\
+\hline
+\end{tabular}
+\end{table}
+
+\dosfigv[0.78\linewidth]{05_monitor_union}{02b_dashboard_chirpstack}{(a) Monitor serie del ESP32: DevEUI, firmware, unión completada y primera trama. (b) Panel de ChirpStack con el dispositivo y la pasarela activos.}{fig:monitor}
+
+La Tabla~\ref{tab:union} resume la secuencia de unión, con los instantes medidos desde el reinicio del nodo. El JoinRequest llegó en el canal~15 (905.3~MHz), dentro de la sub-banda~2, y el JoinAccept se emitió exactamente 5~s después, en RX1, a 927.5~MHz y con 500~kHz: en US915 la bajada usa el canal $923.3 + 0.6\,(c \bmod 8)$~MHz, donde $c$ es el canal de subida, con la polaridad invertida para que los nodos no se escuchen entre sí (Figs.~\ref{fig:pasarela}--\ref{fig:jrja}). Al reiniciar el nodo, el DevNonce pasó de 6516 a 6517, la DevAddr cambió y FCnt volvió a 0 sin rechazo; tras el JoinAccept, la máscara de canales pasó de 8-15,64-71 a 8-15,65 (Fig.~\ref{fig:union2}).
+
+\begin{table}[!htbp]
+\caption{Secuencia de unión observada (Parte II); instante desde el reinicio del nodo, con resolución de $\pm1$~s}
+\label{tab:union}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{p{1.55cm}cp{4.3cm}c}
+\hline
+\textbf{Evento} & \textbf{$t$ [s]} & \textbf{Contenido observado} & \textbf{OK} \\
+\hline
+JoinRequest & 7 & 23~B, canal 15, SF10/125~kHz, DevNonce y MIC; RSSI $-20$~dBm, SNR 9.5~dB & Sí \\
+JoinAccept & 12 & 33~B cifrados, RX1 a +5~s, 927.5~MHz, SF10/500~kHz & Sí \\
+1.\textsuperscript{er} ascendente & 14 & FCnt~0, 22~B, 370.7~ms en el aire & Sí \\
+Fallo provocado & 0--253 & Pasarela en FSB~1: ninguna trama en ChirpStack durante 4~min; unión por el canal~64 & Sí \\
+\hline
+\end{tabular}
+\end{table}
+
+\simfig{07_web_pasarela_union}{Web de la pasarela durante la unión: canal, frecuencia, SF, tiempo en el aire, RSSI y SNR de cada trama.}{fig:pasarela}
+
+\simfig[0.9\linewidth]{06_lorawan_frames}{Consola de ChirpStack, pestaña \textit{LoRaWAN frames}: JoinRequest, JoinAccept, primer ascendente y bajada.}{fig:frames}
+
+\dosfigv[0.72\linewidth]{06b_joinrequest_detalle}{06c_joinaccept_detalle}{(a) JoinRequest: DevEUI, JoinEUI, DevNonce y MIC, sin la AppKey. (b) JoinAccept: carga cifrada, emitida en RX1 tras 5~s a 927.5~MHz con 500~kHz.}{fig:jrja}
+
+\dosfigv[0.72\linewidth]{06d_segunda_union}{06e_tarjeta_canales}{(a) Dos uniones con DevAddr distintas, cada una con su primer ascendente en FCnt~0. (b) Tarjeta del ESP32: DevAddr, DR0 y canales 8-15,65.}{fig:union2}
+
+\textit{Fallo provocado:} con la pasarela en la sub-banda~1 (canales 0-7 y 64), el monitor mostró ``Join rechazado'' y ChirpStack no registró ninguna trama, ni siquiera rechazada (Fig.~\ref{fig:fallo}): la avería ``nadie oye'', distinta de una AppKey equivocada, en la que el JoinRequest llega y se rechaza por el MIC. Cada intento consumió un DevNonce (de 6518 a 6526). A los 4~min el nodo se unió por el canal~64 (903.0~MHz, SF8/500~kHz), el único común entre \texttt{TTN\_US} y la sub-banda~1 (Figs.~\ref{fig:fallo_union} y~\ref{fig:canal64}); pero después transmitió en los canales 8-15 y ningún dato llegó, aunque el monitor indicaba ``TX enviada''. Al restituir la sub-banda~2, el siguiente ascendente llegó sin intervenir en el nodo.
+
+\dosfigv[0.7\linewidth]{08b_fallo_pasarela}{08_fallo_fsb1}{Fallo provocado. (a) Pasarela configurada en la sub-banda~1. (b) Monitor serie: la unión no se completa.}{fig:fallo}
+
+\simfig[0.75\linewidth]{08c_monitor_union_fsb1}{Unión completada con la pasarela aún en la sub-banda~1.}{fig:fallo_union}
+
+\anchafig{08d_pasarela_canal64}{Web de la pasarela en la sub-banda~1: JoinRequest oído en el canal~64 (903.0~MHz, SF8/500~kHz), el único común con el plan del nodo.}{fig:canal64}
+
+\subsection{Parte III: la trama binaria de 9~B y su decodificador}
+
+Con P1 en A0~=~352 y P2 en A1~=~551, el esclavo reportó la palabra de estado 01 (Fig.~\ref{fig:esclavo}) y el nodo transmitió \texttt{18 01 58 02 1A 6A FF D8 E8}. La Tabla~\ref{tab:diseccion} la descompone campo a campo antes de mirar el decodificador.
+
+\begin{figure}[H]
+\centering
+\img{0.75\linewidth}{05a_monitor_esclavo}
+\caption{Monitor serie del esclavo en el Controllino~1: A0, A1 y palabra de estado.}
+\label{fig:esclavo}
+\end{figure}
+
+\begin{table}[!htbp]
+\caption{Disección de la carga útil de un ascendente real (Parte III)}
+\label{tab:diseccion}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{llll}
+\hline
+\textbf{Campo} & \textbf{Bits o bytes} & \textbf{Hex} & \textbf{Interpretación} \\
+\hline
+VER & byte 0, b7--b4 & \texttt{1} & versión 1 \\
+ALM\_T & byte 0, b3 & \texttt{1} & alarma: 34.4~°C $>$ 30~°C \\
+ALM\_N & byte 0, b2 & \texttt{0} & nivel en rango \\
+Reservados & byte 0, b1--b0 & \texttt{0} & -- \\
+TEMP & bytes 1--2 & \texttt{01 58} & 344 $\rightarrow$ 34.4~°C \\
+NIV & bytes 3--4 & \texttt{02 1A} & 538 $\rightarrow$ 53.8~\% \\
+TS & bytes 5--8 & \texttt{6A FF D8 E8} & 1\,795\,152\,104 s (Unix) \\
+\hline
+\multicolumn{4}{l}{\textbf{Total:} 9~B de los 11~B máximos en SF10 (DR0)} \\
+\hline
+\end{tabular}
+\end{table}
+
+ChirpStack recibió la carga en base64 (\texttt{GAFYAhpq/9jo}) y el decodificador del Listado~\ref{lst:deco} devolvió los mismos valores (Fig.~\ref{fig:up}): el dato llegó sin alteraciones desde el registro Modbus. La marca de tiempo del nodo (05:21:44.000) y la de llegada al servidor de red (05:21:45.33) dan una latencia extremo a extremo de 1.33~s.
+
+\lstinputlisting[language=Java, caption={Decodificador de subida en ChirpStack.}, label={lst:deco}]{codigo/decodificador.js}
+
+\simfig[0.7\linewidth]{09_evento_up_decodificado}{Consola de ChirpStack, evento \textit{up}: carga cruda en base64 (\texttt{data}) y objeto decodificado (\texttt{object}).}{fig:up}
+
+\subsection{Parte IV: barrido de SF y de distancia}
+
+La Tabla~\ref{tab:barrido} resume el barrido. El RSSI y la SNR son promedios de las tramas oídas. La primera trama tras la unión en SF7 midió 61.7~ms porque ocupó 25~B, con 3~B de respuestas a comandos MAC. En SF12 la misma trama tardaría 1482.8~ms, más del triple del límite de 400~ms, por lo que no admite subida LoRaWAN en US915.
+
+\begin{table}[!htbp]
+\caption{Barrido de SF y distancia; 20 ascendentes por celda (Parte IV)}
+\label{tab:barrido}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{clcccc}
+\hline
+\textbf{SF} & \textbf{Posición} & \textbf{$T_{aire}$ [ms]} & \textbf{RSSI [dBm]} & \textbf{SNR [dB]} & \textbf{Recib.} \\
+\hline
+7 & P1, 5~m & 56.6 & $-24.6$ & 9.6 & 20/20 \\
+7 & P2, 40~m & 56.6 & $-85.7$ & 9.5 & 20/20 \\
+7 & P3, 300~m & 56.6 & $-117.8$ & $-6.2$ & 9/20 \\
+9 & P1, 5~m & 205.8 & $-21.9$ & 9.5 & 20/20 \\
+9 & P2, 40~m & 205.8 & $-85.8$ & 9.5 & 20/20 \\
+9 & P3, 300~m & 205.8 & $-118.0$ & $-6.1$ & 20/20 \\
+\hline
+\end{tabular}
+\end{table}
+
+\dosfigancha{10_pasarela_sf}{10b_pasarela_sf9}{Web de la pasarela durante el barrido. (a) SF7: paso de P1 a P2 (FCnt~21) y a P3 (FCnt~40), con tramas perdidas en P3 por SNR insuficiente (en rojo). (b) SF9 en P3: todas las tramas entregadas.}{fig:barrido}
+
+\subsection{Parte V: integración en el tablero de Node-RED}
+
+El flujo de Node-RED tradujo cada ascendente en cuatro mensajes, \texttt{planta/lorawan/temperatura}, \texttt{nivel}, \texttt{alarma} y \texttt{calidad}, publicados en el broker 192.168.1.50 (Fig.~\ref{fig:flujo}), y un segundo flujo alimentó la gráfica del tablero (Fig.~\ref{fig:flujo2}). Con la cadena completa, el autocorrector aprobó las siete verificaciones (Fig.~\ref{fig:auto}).
+
+\simfig{11_nodered_flujo}{Flujo traductor de Node-RED y mensajes publicados en \texttt{planta/lorawan/...}, vistos en la pestaña \textit{debug}.}{fig:flujo}
+
+\simfig[0.75\linewidth]{11b_nodered_flujo_completo}{Flujos completos: el traductor y la gráfica del tablero.}{fig:flujo2}
+
+\simfig[0.58\linewidth]{13_autocorrector}{Resultado de \textit{Comprobar mi solución}: 7 de 7 verificaciones.}{fig:auto}
+
+\subsection{Reto 1: transmitir solo cuando el dato lo merezca}
+
+Una primera corrida en SF10 falló tras el primer ascendente: en DR0 caben 11~B, y los 9~B más las respuestas a los comandos MAC del servidor no cabían, por lo que el RN2903 respondió \texttt{invalid\_data\_len}. Se usó por ello SF9 (DR1, 53~B). El nodo transmitió solo ante cambios de $\pm2$~°C, $\pm2$~\% o de alarma, más un latido cada 30~min, y respetó 20.7~s entre envíos. La corrida duró 36.5~min y produjo 10 envíos: uno de inicio, ocho por temperatura, provocados en unos 6~min moviendo P1, y un latido exactamente 30~min después del último cambio (Figs.~\ref{fig:reto1} y~\ref{fig:reto1b}). La Tabla~\ref{tab:reto} extrapola a 24~h: la fila ``medido'' escala la corrida completa, y la fila ``estable'' corresponde a los 30~min sin cambios, con un solo mensaje.
+
+\begin{table}[!htbp]
+\caption{Coste de cada estrategia de transmisión en SF9 (Reto), extrapolado a 24~h}
+\label{tab:reto}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabular}{lcccc}
+\hline
+\textbf{Estrategia} & \textbf{Msg/día} & \textbf{$T_{aire}$/día [s]} & \textbf{1~\%} & \textbf{30~s/día} \\
+\hline
+Periódico cada 1~min & 1440 & 296.4 & Sí (0.34~\%) & No \\
+Periódico cada 10~min & 144 & 29.6 & Sí & Sí (justo) \\
+Excepción + latido, medido & 395 & 81.3 & Sí & No \\
+Excepción + latido, estable & 48 & 9.9 & Sí & Sí \\
+\hline
+\end{tabular}
+\end{table}
+
+\simfig[0.72\linewidth]{14_reto1_monitor}{Monitor serie al final del Reto: último envío por temperatura y latido 30~min después.}{fig:reto1}
+
+\dosfigv{14c_reto1_dashboard_step}{14d_reto1_latido}{Tablero durante el Reto, en escalones. (a) Envío periódico cada 21~s y, a la derecha, envíos por excepción. (b) Eventos, 30~min de silencio y el latido de las 05:00~UTC.}{fig:reto1b}
+
+\section{Análisis y discusión}
+
+\subsection{Tiempo en el aire calculado frente a medido}
+
+Con 22~B, \eqref{eq:taire} da 56.6~ms en SF7, 205.8~ms en SF9 y 370.7~ms en SF10, y la pasarela midió exactamente esos valores: $\varepsilon=|T_{med}-T_{calc}|/T_{calc}=0$~\% en los tres casos, porque el banco aplica la misma fórmula. El factor $k_{7\rightarrow12}=T_{aire}(SF12)/T_{aire}(SF7)$ vale 28.0 con 12~B y 26.2 con 22~B según \eqref{eq:taire}, menor que $2^{5}=32$. La razón es que cada símbolo transporta más bits al subir el SF: $n_{pl}$ baja de 43 a 33 símbolos, y solo el preámbulo crece como $2^{\Delta SF}$.
+
+\subsection{Eficiencia de la trama binaria frente a JSON}
+
+La trama binaria tiene $\eta=9/(9+13)=40.9$~\%. El mismo contenido en JSON compacto,
+\begin{center}\scriptsize\texttt{\{"t":34.4,"n":53.8,"at":true,"an":false,"ts":1795152104\}}\end{center}
+ocupa 56~B: la carga es 6.2 veces mayor, la trama física pasa de 22 a 69~B y, en SF9, el tiempo en el aire sube de 205.8 a 410.6~ms (2.0 veces), con lo que se pierden 87 de los 174 mensajes por hora al 1~\%. Aunque su $\eta$ sea del 81~\%, el JSON no cabe en DR0, cuyo máximo es 11~B \cite{rp002}.
+
+\subsection{Presupuesto de enlace en P3}
+
+El margen $M=\mathrm{RSSI}-S(SF)$ en P3 fue de $-117.8-(-123)=5.2$~dB en SF7 y de $-118.0-(-129)=11.0$~dB en SF9. Con $P_{tx}=18.5$~dBm y 2~dBi por antena, la pérdida de trayecto fue $L=18.5+2+2+118=140.5$~dB, frente a $L_{fs}=32.45+20\log_{10}915+20\log_{10}0.3=81.2$~dB en espacio libre: el edificio añadió unos 59~dB. Aun con 5.2~dB de margen de RSSI, SF7 perdió 11 tramas porque lo limitó la SNR, de unos $-6$~dB, justo en su umbral de demodulación. Extrapolando su margen con la ley de espacio libre, SF7 dejaría de llegar hacia unos 0.55~km.
+
+\subsection{Número máximo de nodos por pasarela}
+
+Con $N_{nodos}=\rho_{\max}\,n_{ch}\,T/(T_{aire}\,m)$, $\rho_{\max}=10$~\%, $n_{ch}=8$, $T=3600$~s y $m=6$ mensajes por hora (uno cada 10~min), la pasarela admite unos 8484 nodos en SF7, 2332 en SF9 y 1295 en SF10. Cuando los nodos se alejan y suben su SF, cada uno ocupa más tiempo el canal y la capacidad de la celda cae: de SF7 a SF10, 6.5 veces.
+
+\subsection{Latencia extremo a extremo}
+
+La latencia medida entre la marca de tiempo del nodo y la llegada al servidor fue de 1.33~s, de los cuales 0.37~s son tiempo en el aire en SF10; el resto corresponde a la lectura Modbus, al empaquetado, al reenvío UDP de la pasarela y al procesamiento del servidor. Es un orden de magnitud mayor que una transacción Modbus RTU cableada a 19\,200~baudios, de unos 19~ms, y el refresco del dato pasa de fracciones de segundo a minutos. Por eso LoRaWAN encaja en telemetría lenta y no en control.
+
+\subsection{Por qué la clase A impide un mando en tiempo real}
+
+Un mando encolado justo antes de un ascendente se entrega en RX1, aproximadamente $T_{aire}+1$~s después: unos 1.2~s en SF9. Si llega justo después de RX2, espera el periodo completo: 600~s con envíos cada 10~min, y hasta 1800~s con excepción y latido de 30~min. Con llegadas uniformes, la espera media es la mitad del periodo, unos 300~s, frente a los 10--100~ms del \textit{watchdog} de un enclavamiento típico. Subir a clase~C da latencias de segundos, pero el receptor siempre encendido es incompatible con una pila; bajar el periodo multiplica el tiempo en el aire y sigue en decenas de segundos. La alternativa razonable es dejar la decisión en el borde, en el propio PLC, y usar LoRaWAN solo para supervisar.
+
+\subsection{Ahorro por excepción y autonomía}
+
+Con $A=(N_{per}-N_{exc})/N_{per}$, la excepción en régimen estable ahorra el 96.7~\% de los mensajes y del tiempo en el aire frente al envío cada minuto, y el 66.7~\% frente al envío cada 10~min. La corrida completa, con un proceso agitado, ahorra el 72.6~\% frente al minuto y supera al envío cada 10~min. La autonomía se estimó con
+\begin{equation}
+t_{aut} = \frac{C_{pila}}{I_{rep} + N_{\text{d\'{\i}a}}\,(I_{tx}T_{aire} + I_{rx}T_{rx})/86\,400~\mathrm{s}},
+\label{eq:aut}
+\end{equation}
+con $C_{pila}=2400$~mAh, $I_{tx}=124$~mA, $I_{rx}=14$~mA durante $T_{rx}=2\times100$~ms e $I_{rep}=10~\mu$A. En SF9 cada mensaje consume 28.3~mA$\cdot$s, y la autonomía es de 207~días cada minuto, 4.8~años cada 10~min y 10.7~años con excepción estable. El término de emisión domina en todos los casos: incluso con 48 mensajes diarios aporta 15.7~$\mu$A frente a los 10~$\mu$A de reposo, y lo iguala a partir de unos 30 mensajes por día. Bajar a SF7 rinde tanto como la excepción (10.4~años cada 10~min frente a 10.7~años), y ambas juntas llegan a 17.7~años, cerca del techo de 27~años que fija el reposo.
+
+\subsection{Contraste de hipótesis}
+
+H1 se refuta en parte: de SF7 a SF10 el tiempo en el aire creció 6.55 veces, no 8, porque $n_{pl}$ disminuye al subir el SF. H2 se confirma: 13~B de sobrecarga y $\eta=40.9$~\%; el JSON equivalente duplica el tiempo en el aire y no cabe en DR0. H3 se confirma para OTAA: tras cada reinicio, el DevNonce avanzó, la DevAddr cambió (\texttt{00C4FABF} $\rightarrow$ \texttt{0180AC12}) y FCnt~0 fue aceptado. ABP no se probó; con él, el servidor descartaría toda trama hasta superar el último FCnt visto.
+
+\subsection{Preguntas de discusión}
+
+\textit{1) El mismo registro por un medio inalámbrico de largo alcance.} Frente a un bus cableado se conservan el valor y su resolución; se pierden el determinismo, la latencia de milisegundos y el refresco por segundo. El dato deja de servir para control cuando su periodo y su latencia superan la constante de tiempo del proceso y además no admite mando inmediato. En Modbus RTU el maestro lee el valor en el instante, en unos 19~ms; en LoRaWAN el dato puede llegar segundos o minutos después, por lo que la marca de tiempo del nodo, \texttt{ts\_nodo}, es la única forma de saber cuándo se midió.
+
+\textit{2) Variables candidatas.} Nivel de un tanque a 3~km: apta, porque cambia lento y está lejos. Horas de marcha de una bomba y consumo eléctrico horario: aptas, porque son contadores y perder una muestra no importa. Temperatura de un devanado con disparo a 140~°C: apta con reservas; se puede supervisar, pero el disparo debe hacerlo una protección local. Caudal para un lazo de dosificación: nunca, porque requiere control; corresponde a 4--20~mA o Modbus. Posición de una válvula telemandada: nunca para el mando, que puede tardar 10~min en clase~A; corresponde a un enlace determinista, aunque su estado puede supervisarse por LoRaWAN.
+
+\textit{3) Cobertura de 2~km$^2$ con 200 nodos.} Una pasarela céntrica con nodos en SF10 admite unos 1295 nodos y basta para 200, pero cada nodo gasta 6.5 veces más tiempo en el aire que en SF7 (3.0 frente a 10.4~años con envío cada 10~min) y la pasarela es un punto único de fallo. Tres pasarelas con nodos en SF7 cuestan más, pero triplican la capacidad, alargan la batería y añaden redundancia, porque el servidor deduplica. La banda de 915~MHz está menos poblada que la de 2.4~GHz, lo que hace más fiable el margen calculado; una segunda red LoRaWAN en la misma sub-banda aumentaría las colisiones ALOHA y reduciría la tasa de entrega.
+
+\textit{4) El servidor de red como punto único de fallo.} En la nube de un operador se gana disponibilidad, pero se depende de Internet y un tercero custodia las claves de sesión. Alojarlo en planta, como en esta práctica, da control de las claves, auditoría local y funcionamiento sin Internet, a cambio de mantenerlo: en esta práctica ChirpStack no arrancó al principio porque PostgreSQL no creó sus extensiones, lo que muestra por qué hacen falta respaldos y monitoreo.
+
+\section{Conclusiones}
+
+\begin{itemize}
+\item La cadena funcionó de extremo a extremo con datos fieles: el registro A0~=~352 llegó como 34.4~°C a ChirpStack y a Node-RED, y el tiempo en el aire medido coincidió con el calculado en SF7, SF9 y SF10.
+\item El alcance tiene un precio medible: en P3, con unos $-118$~dBm, SF7 entregó 9 de 20 tramas y SF9 las 20, a costa de 3.6 veces más tiempo en el aire y de reducir la capacidad de la pasarela de 8484 a 2332 nodos.
+\item LoRaWAN no sirve para control: la latencia medida fue de 1.33~s, el JoinAccept tarda 5~s y un mando en clase~A puede esperar todo el periodo de envío, de minutos.
+\item La transmisión por excepción con latido de 30~min redujo los envíos a 48 diarios en régimen estable, cumplió el 1~\% y los 30~s/día, y elevó la autonomía de 207~días a 10.7~años.
+\item El diagnóstico por capas fue decisivo: la sub-banda equivocada produjo una falla intermitente, con unión por el canal~64 y datos perdidos, y en DR0 los 9~B más las respuestas MAC excedieron los 11~B permitidos.
+\end{itemize}
+
+
+\FloatBarrier
+\begin{thebibliography}{00}
+\interlinepenalty=10000
+
+\bibitem{augustin}
+A. Augustin, J. Yi, T. Clausen y W. M. Townsley, ``A study of LoRa: Long range \& low power networks for the Internet of Things,'' \textit{Sensors}, vol.~16, no.~9, p.~1466, 2016.
+
+\bibitem{adelantado}
+F. Adelantado, X. Vilajosana, P. Tuset-Peiro, B. Martinez, J. Melia-Segui y T. Watteyne, ``Understanding the limits of LoRaWAN,'' \textit{IEEE Commun. Mag.}, vol.~55, no.~9, pp.~34--40, 2017.
+
+\bibitem{lorawan104}
+LoRa Alliance Technical Committee, \textit{LoRaWAN L2 1.0.4 Specification (TS001-1.0.4)}. Fremont, CA, EE.~UU.: LoRa Alliance, 2020. [En línea]. Disponible en: \url{https://lora-alliance.org}
+
+\bibitem{rp002}
+LoRa Alliance Technical Committee, \textit{LoRaWAN Regional Parameters RP002-1.0.4}. Fremont, CA, EE.~UU.: LoRa Alliance, 2022. [En línea]. Disponible en: \url{https://lora-alliance.org}
+
+\bibitem{semtech_an}
+Semtech, ``LoRa Modem Designer's Guide,'' nota de aplicación AN1200.13, 2013.
+
+\bibitem{sx1276}
+Semtech Corporation, \textit{SX1276/77/78/79 --- 137~MHz to 1020~MHz Low Power Long Range Transceiver}, hoja de datos rev.~7. Camarillo, CA, EE.~UU., 2020.
+
+\bibitem{fcc}
+Federal Communications Commission, \textit{47 CFR \S15.247 --- Operation within the bands 902--928~MHz, 2400--2483.5~MHz, and 5725--5850~MHz}. Washington, DC, EE.~UU., 2023.
+
+\bibitem{rn2903}
+Microchip Technology Inc., \textit{RN2903 LoRa Technology Module Command Reference User's Guide}, DS40001811. Chandler, AZ, EE.~UU., 2018.
+
+\bibitem{orellana}
+S. Orellana, \textit{IIoT: convergencia OT/IT, computación de borde y casos de aplicación en el Ecuador}. Cuenca, Ecuador: MedCon, 2023.
+
+\bibitem{chirpstack}
+ChirpStack, ``ChirpStack open-source LoRaWAN Network Server documentation.'' [En línea]. Disponible en: \url{https://www.chirpstack.io/docs/}
+
+\bibitem{guia}
+P. A. Barbecho Bautista, ``Práctica L10: IIoT de largo alcance con LoRaWAN,'' \textit{Guía de laboratorios de Informática Industrial}, v.~1.0. Universidad de Cuenca, 2026.
+
+\end{thebibliography}
+
+\onecolumn
+\section*{Anexos: programas, decodificador y flujo}
+
+El repositorio con el código, el \texttt{README.md} (autores, hardware, mapa de registros, formato de la trama y plan de frecuencias) y el \texttt{.gitignore} de credenciales está en: \url{https://github.com/diegocaceres-boop/L10-LoRaWAN-banco-DEET}. Los programas se muestran con las claves en ceros.
+
+\subsection*{A. Programa del nodo: unión OTAA y pasarela Modbus con trama binaria (Partes I a IV)}
+\label{an:nodo}
+\lstinputlisting[language=C++]{codigo/esp32plc_l10_nodo.ino}
+
+\subsection*{B. Esclavo Modbus del Controllino}
+\lstinputlisting[language=C++]{codigo/controllino_esclavo_l10.ino}
+
+\subsection*{C. Programa del Reto: transmisión por excepción}
+\label{an:reto}
+\lstinputlisting[language=C++]{codigo/esp32plc_l10_excepcion.ino}
+
+\subsection*{D. Función del flujo de Node-RED}
+El flujo completo se entrega exportado como \texttt{flujo\_nodered\_l10.json}; su nodo \textit{function} es:
+\lstinputlisting[language=Java]{codigo/funcion_nodered_l10.js}
+
+\end{document}

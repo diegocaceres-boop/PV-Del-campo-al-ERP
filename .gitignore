@@ -1,0 +1,16 @@
+# Auxiliares de LaTeX
+*.aux
+*.log
+*.out
+*.toc
+*.synctex.gz
+*.fls
+*.fdb_latexmk
+
+# Certificados de la pasarela OPC UA: se generan solos y nunca se suben
+pki/
+
+# Credenciales locales
+*.env
+.env*
+secrets*

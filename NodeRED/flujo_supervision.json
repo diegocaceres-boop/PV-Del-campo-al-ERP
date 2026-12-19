@@ -1,0 +1,1228 @@
+[
+    {
+        "id": "2cfd559beefc984b",
+        "type": "tab",
+        "label": "Supervisión",
+        "disabled": false,
+        "info": "",
+        "env": []
+    },
+    {
+        "id": "pv_c1",
+        "type": "comment",
+        "z": "2cfd559beefc984b",
+        "name": "Camino de la bomba: OPC UA (pasarela .64) -> planta/bombeo/...",
+        "info": "",
+        "x": 310,
+        "y": 100,
+        "wires": []
+    },
+    {
+        "id": "pv_inj",
+        "type": "inject",
+        "z": "2cfd559beefc984b",
+        "name": "suscribir al arrancar",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": true,
+        "onceDelay": "2",
+        "topic": "",
+        "payload": "",
+        "payloadType": "date",
+        "x": 170,
+        "y": 220,
+        "wires": [
+            [
+                "pv_it0",
+                "pv_it1",
+                "pv_it2",
+                "pv_it3"
+            ]
+        ]
+    },
+    {
+        "id": "pv_it0",
+        "type": "OpcUa-Item",
+        "z": "2cfd559beefc984b",
+        "item": "ns=2;s=Bombeo.Presion",
+        "datatype": "UInt16",
+        "value": "",
+        "name": "Presion",
+        "x": 400,
+        "y": 160,
+        "wires": [
+            [
+                "pv_cli"
+            ]
+        ]
+    },
+    {
+        "id": "pv_it1",
+        "type": "OpcUa-Item",
+        "z": "2cfd559beefc984b",
+        "item": "ns=2;s=Bombeo.Bomba",
+        "datatype": "Boolean",
+        "value": "",
+        "name": "Bomba",
+        "x": 400,
+        "y": 200,
+        "wires": [
+            [
+                "pv_cli"
+            ]
+        ]
+    },
+    {
+        "id": "pv_it2",
+        "type": "OpcUa-Item",
+        "z": "2cfd559beefc984b",
+        "item": "ns=2;s=Bombeo.BombaMarcha",
+        "datatype": "Boolean",
+        "value": "",
+        "name": "BombaMarcha",
+        "x": 400,
+        "y": 240,
+        "wires": [
+            [
+                "pv_cli"
+            ]
+        ]
+    },
+    {
+        "id": "pv_it3",
+        "type": "OpcUa-Item",
+        "z": "2cfd559beefc984b",
+        "item": "ns=2;s=Bombeo.Alarma",
+        "datatype": "Boolean",
+        "value": "",
+        "name": "Alarma",
+        "x": 400,
+        "y": 280,
+        "wires": [
+            [
+                "pv_cli"
+            ]
+        ]
+    },
+    {
+        "id": "pv_cli",
+        "type": "OpcUa-Client",
+        "z": "2cfd559beefc984b",
+        "endpoint": "pv_ep",
+        "action": "subscribe",
+        "deadbandtype": "a",
+        "deadbandvalue": 1,
+        "time": 500,
+        "timeUnit": "ms",
+        "certificate": "n",
+        "localfile": "",
+        "localkeyfile": "",
+        "securitymode": "None",
+        "securitypolicy": "None",
+        "useTransport": false,
+        "maxChunkCount": 1,
+        "maxMessageSize": 8192,
+        "receiveBufferSize": 8192,
+        "sendBufferSize": 8192,
+        "setstatusandtime": false,
+        "keepsessionalive": true,
+        "name": "suscripcion 500 ms",
+        "applicationName": "",
+        "applicationUri": "",
+        "x": 620,
+        "y": 220,
+        "wires": [
+            [
+                "pv_fb"
+            ],
+            [],
+            []
+        ]
+    },
+    {
+        "id": "pv_fb",
+        "type": "function",
+        "z": "2cfd559beefc984b",
+        "name": "a planta/bombeo",
+        "func": "// Paso 20: cada variable OPC UA a su topico planta/bombeo/...\n// El OpcUa-Client entrega msg.topic = NodeId y msg.payload = valor.\nconst mapa = {\n    \"ns=2;s=Bombeo.Presion\":     \"presion\",   // cuentas 0-1023 (0-10 bar)\n    \"ns=2;s=Bombeo.Bomba\":       \"bomba\",     // orden de marcha (registro 4)\n    \"ns=2;s=Bombeo.BombaMarcha\": \"marcha\",    // bomba girando, REL-A (registro 1)\n    \"ns=2;s=Bombeo.Alarma\":      \"alarma\"     // alarma enclavada, REL-B (registro 5)\n};\nconst nombre = mapa[msg.topic];\nif (!nombre) { return null; }\nreturn {\n    topic: \"planta/bombeo/\" + nombre,\n    payload: msg.payload,\n    variable: nombre,\n    hora: msg.sourceTimestamp || new Date()   // para el tablero (Paso 22)\n};",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 840,
+        "y": 220,
+        "wires": [
+            [
+                "pv_mb",
+                "pv_db"
+            ]
+        ]
+    },
+    {
+        "id": "pv_mb",
+        "type": "mqtt out",
+        "z": "2cfd559beefc984b",
+        "name": "broker .50",
+        "topic": "",
+        "qos": "0",
+        "retain": "true",
+        "respTopic": "",
+        "contentType": "",
+        "userProps": "",
+        "correl": "",
+        "expiry": "",
+        "broker": "broker",
+        "x": 1050,
+        "y": 200,
+        "wires": []
+    },
+    {
+        "id": "pv_db",
+        "type": "debug",
+        "z": "2cfd559beefc984b",
+        "name": "bombeo",
+        "active": false,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": true,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "topic",
+        "statusType": "msg",
+        "x": 1050,
+        "y": 250,
+        "wires": []
+    },
+    {
+        "id": "pv_c2",
+        "type": "comment",
+        "z": "2cfd559beefc984b",
+        "name": "Camino del tanque: ChirpStack (MQTT) -> planta/lorawan/... (practica LoRaWAN, Parte V)",
+        "info": "",
+        "x": 390,
+        "y": 340,
+        "wires": []
+    },
+    {
+        "id": "pv_mi",
+        "type": "mqtt in",
+        "z": "2cfd559beefc984b",
+        "name": "ascendente ChirpStack",
+        "topic": "application/+/device/+/event/up",
+        "qos": "0",
+        "datatype": "json",
+        "broker": "broker",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 200,
+        "y": 400,
+        "wires": [
+            [
+                "pv_fl"
+            ]
+        ]
+    },
+    {
+        "id": "pv_fl",
+        "type": "function",
+        "z": "2cfd559beefc984b",
+        "name": "funcion_nodered_l10.js",
+        "func": "// Practica L10 - Listado L10.6: nodo function de Node-RED detras de un \"mqtt in\" (salida:\n// objeto JSON) suscrito a  application/+/device/+/event/up  en el broker del laboratorio,\n// 192.168.1.50. Con UNA salida hay que devolver [[m1, m2, m3, m4]] (los cuatro, en\n// secuencia, por la misma salida) hacia un \"mqtt out\" sin tema fijo; el [m1, ..., m4] del\n// listado de la guia reparte un mensaje por salida y exige configurar 4 salidas.\n// Salida: los mismos topicos que ya consume el tablero de L9, mas la calidad del enlace.\nlet up = msg.payload;\nlet d = up.uplink_message ? up.uplink_message.decoded_payload    // TTS\n                          : up.object;                           // ChirpStack\nif (!d) { return null; }\nlet meta = up.uplink_message ? up.uplink_message.rx_metadata[0] : up.rxInfo[0];\n\nreturn [[\n  { topic: \"planta/lorawan/temperatura\", payload: d.temperatura },\n  { topic: \"planta/lorawan/nivel\", payload: d.nivel },\n  { topic: \"planta/lorawan/alarma\",\n    payload: (d.alarma_temp || d.alarma_nivel) ? 1 : 0 },\n  { topic: \"planta/lorawan/calidad\",\n    payload: { rssi: meta.rssi, snr: meta.snr, medio: \"LoRaWAN\", ts_nodo: d.ts_iso } }\n]];\n",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 470,
+        "y": 400,
+        "wires": [
+            [
+                "pv_ml",
+                "pv_dl"
+            ]
+        ]
+    },
+    {
+        "id": "pv_ml",
+        "type": "mqtt out",
+        "z": "2cfd559beefc984b",
+        "name": "broker .50 (sin tema fijo)",
+        "topic": "",
+        "qos": "0",
+        "retain": "",
+        "respTopic": "",
+        "contentType": "",
+        "userProps": "",
+        "correl": "",
+        "expiry": "",
+        "broker": "broker",
+        "x": 750,
+        "y": 380,
+        "wires": []
+    },
+    {
+        "id": "pv_dl",
+        "type": "debug",
+        "z": "2cfd559beefc984b",
+        "name": "tanque",
+        "active": false,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": true,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "topic",
+        "statusType": "msg",
+        "x": 720,
+        "y": 430,
+        "wires": []
+    },
+    {
+        "id": "pv_c3",
+        "type": "comment",
+        "z": "2cfd559beefc984b",
+        "name": "Paso 22: tablero único (Dashboard 2.0) → localhost:1890/dashboard/planta",
+        "info": "",
+        "x": 340,
+        "y": 560,
+        "wires": []
+    },
+    {
+        "id": "pv_mib",
+        "type": "mqtt in",
+        "z": "2cfd559beefc984b",
+        "name": "planta/bombeo/+",
+        "topic": "planta/bombeo/+",
+        "qos": "0",
+        "datatype": "auto-detect",
+        "broker": "broker",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 160,
+        "y": 660,
+        "wires": [
+            [
+                "pv_ftb"
+            ]
+        ]
+    },
+    {
+        "id": "pv_ftb",
+        "type": "function",
+        "z": "2cfd559beefc984b",
+        "name": "al tablero: bombeo",
+        "func": "// Paso 22: cada topico planta/bombeo/... a su widget del grupo Bombeo\nconst hora = new Date().toLocaleTimeString('es-EC', {timeZone: 'America/Guayaquil', hourCycle: 'h23'});\nconst out = [null, null, null, null, {payload: hora}];\nswitch (msg.topic.split('/').pop()) {\n    case 'presion': out[0] = {payload: Math.round(msg.payload * 1000 / 1023) / 100}; break; // cuentas -> bar\n    case 'bomba':   out[1] = {payload: msg.payload ? 'ORDEN DE MARCHA' : 'PARADA'}; break;\n    case 'marcha':  out[2] = {payload: msg.payload ? 'GIRANDO (REL-A)' : 'DETENIDA'}; break;\n    case 'alarma':  out[3] = {payload: msg.payload ? 'SOBREPRESIÓN (REL-B)' : 'normal'}; break;\n    default: return null;\n}\nreturn out;",
+        "outputs": 5,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 380,
+        "y": 660,
+        "wires": [
+            [
+                "pv_w1"
+            ],
+            [
+                "pv_w2"
+            ],
+            [
+                "pv_w3"
+            ],
+            [
+                "pv_w4"
+            ],
+            [
+                "pv_w5"
+            ]
+        ]
+    },
+    {
+        "id": "pv_w1",
+        "type": "ui-gauge",
+        "z": "2cfd559beefc984b",
+        "name": "Presión",
+        "group": "pv_g_bom",
+        "order": 1,
+        "value": "payload",
+        "valueType": "msg",
+        "width": "0",
+        "height": "3",
+        "gtype": "gauge-half",
+        "gstyle": "needle",
+        "title": "Presión",
+        "alwaysShowTitle": false,
+        "floatingTitlePosition": "top-left",
+        "units": "bar",
+        "icon": "",
+        "prefix": "",
+        "suffix": "",
+        "segments": [
+            {
+                "from": 0,
+                "color": "#5cd65c"
+            },
+            {
+                "from": 7,
+                "color": "#ffc800"
+            },
+            {
+                "from": 8,
+                "color": "#ea5353"
+            }
+        ],
+        "min": 0,
+        "max": 10,
+        "sizeThickness": 16,
+        "sizeGap": 4,
+        "sizeKeyThickness": 8,
+        "styleRounded": true,
+        "styleGlow": false,
+        "className": "",
+        "x": 630,
+        "y": 620,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "pv_w2",
+        "type": "ui-text",
+        "z": "2cfd559beefc984b",
+        "group": "pv_g_bom",
+        "order": 2,
+        "width": 0,
+        "height": 0,
+        "name": "Bomba (orden)",
+        "label": "Bomba (orden)",
+        "format": "{{msg.payload}}",
+        "layout": "row-spread",
+        "style": false,
+        "font": "",
+        "fontSize": 16,
+        "color": "#717171",
+        "wrapText": false,
+        "className": "",
+        "value": "payload",
+        "valueType": "msg",
+        "x": 630,
+        "y": 660,
+        "wires": []
+    },
+    {
+        "id": "pv_w3",
+        "type": "ui-text",
+        "z": "2cfd559beefc984b",
+        "group": "pv_g_bom",
+        "order": 3,
+        "width": 0,
+        "height": 0,
+        "name": "Marcha",
+        "label": "Marcha",
+        "format": "{{msg.payload}}",
+        "layout": "row-spread",
+        "style": false,
+        "font": "",
+        "fontSize": 16,
+        "color": "#717171",
+        "wrapText": false,
+        "className": "",
+        "value": "payload",
+        "valueType": "msg",
+        "x": 630,
+        "y": 700,
+        "wires": []
+    },
+    {
+        "id": "pv_w4",
+        "type": "ui-text",
+        "z": "2cfd559beefc984b",
+        "group": "pv_g_bom",
+        "order": 4,
+        "width": 0,
+        "height": 0,
+        "name": "Alarma",
+        "label": "Alarma",
+        "format": "{{msg.payload}}",
+        "layout": "row-spread",
+        "style": false,
+        "font": "",
+        "fontSize": 16,
+        "color": "#717171",
+        "wrapText": false,
+        "className": "",
+        "value": "payload",
+        "valueType": "msg",
+        "x": 630,
+        "y": 740,
+        "wires": []
+    },
+    {
+        "id": "pv_w5",
+        "type": "ui-text",
+        "z": "2cfd559beefc984b",
+        "group": "pv_g_bom",
+        "order": 6,
+        "width": 0,
+        "height": 0,
+        "name": "Último dato",
+        "label": "Último dato",
+        "format": "{{msg.payload}}",
+        "layout": "row-spread",
+        "style": false,
+        "font": "",
+        "fontSize": 16,
+        "color": "#717171",
+        "wrapText": false,
+        "className": "",
+        "value": "payload",
+        "valueType": "msg",
+        "x": 630,
+        "y": 780,
+        "wires": []
+    },
+    {
+        "id": "pv_st",
+        "type": "status",
+        "z": "2cfd559beefc984b",
+        "name": "estado OPC UA",
+        "scope": [
+            "pv_cli"
+        ],
+        "x": 160,
+        "y": 830,
+        "wires": [
+            [
+                "pv_fst"
+            ]
+        ]
+    },
+    {
+        "id": "pv_fst",
+        "type": "function",
+        "z": "2cfd559beefc984b",
+        "name": "texto de conexion",
+        "func": "// Estado de la conexion OPC UA: el nodo status copia el estado del OpcUa-Client\nconst t = (msg.status && msg.status.text) || '';\nconst ok = /subscribed|keepalive|connected|session|active/i.test(t) && !/dis|error|fail/i.test(t);\nreturn {payload: (ok ? 'CONECTADO (' : 'SIN CONEXIÓN (') + t + ')'};",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 380,
+        "y": 830,
+        "wires": [
+            [
+                "pv_w6"
+            ]
+        ]
+    },
+    {
+        "id": "pv_w6",
+        "type": "ui-text",
+        "z": "2cfd559beefc984b",
+        "group": "pv_g_bom",
+        "order": 5,
+        "width": 0,
+        "height": 0,
+        "name": "Conexión OPC UA",
+        "label": "Conexión OPC UA",
+        "format": "{{msg.payload}}",
+        "layout": "row-spread",
+        "style": false,
+        "font": "",
+        "fontSize": 16,
+        "color": "#717171",
+        "wrapText": false,
+        "className": "",
+        "value": "payload",
+        "valueType": "msg",
+        "x": 630,
+        "y": 820,
+        "wires": []
+    },
+    {
+        "id": "pv_mit",
+        "type": "mqtt in",
+        "z": "2cfd559beefc984b",
+        "name": "planta/lorawan/+",
+        "topic": "planta/lorawan/+",
+        "qos": "0",
+        "datatype": "auto-detect",
+        "broker": "broker",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 160,
+        "y": 900,
+        "wires": [
+            [
+                "pv_ftt"
+            ]
+        ]
+    },
+    {
+        "id": "pv_ftt",
+        "type": "function",
+        "z": "2cfd559beefc984b",
+        "name": "al tablero: tanque",
+        "func": "// Paso 22: cada topico planta/lorawan/... a su widget del grupo Tanque\nconst hora = new Date().toLocaleTimeString('es-EC', {timeZone: 'America/Guayaquil', hourCycle: 'h23'});\nconst out = [null, null, null, null, {payload: hora}];\nswitch (msg.topic.split('/').pop()) {\n    case 'temperatura': out[0] = {payload: msg.payload}; break;\n    case 'nivel':       out[1] = {payload: msg.payload}; break;\n    case 'alarma':      out[2] = {payload: msg.payload ? 'ACTIVA' : 'normal'}; break;\n    case 'calidad':     out[3] = {payload: 'RSSI ' + msg.payload.rssi + ' dBm, SNR ' + msg.payload.snr + ' dB'}; break;\n    default: return null;\n}\nreturn out;",
+        "outputs": 5,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 380,
+        "y": 900,
+        "wires": [
+            [
+                "pv_t1"
+            ],
+            [
+                "pv_t2"
+            ],
+            [
+                "pv_t3"
+            ],
+            [
+                "pv_t4"
+            ],
+            [
+                "pv_t5"
+            ]
+        ]
+    },
+    {
+        "id": "pv_t1",
+        "type": "ui-gauge",
+        "z": "2cfd559beefc984b",
+        "name": "Temperatura",
+        "group": "pv_g_tan",
+        "order": 1,
+        "value": "payload",
+        "valueType": "msg",
+        "width": "0",
+        "height": "3",
+        "gtype": "gauge-half",
+        "gstyle": "needle",
+        "title": "Temperatura",
+        "alwaysShowTitle": false,
+        "floatingTitlePosition": "top-left",
+        "units": "°C",
+        "icon": "",
+        "prefix": "",
+        "suffix": "",
+        "segments": [
+            {
+                "from": 0,
+                "color": "#ea5353"
+            },
+            {
+                "from": 5,
+                "color": "#5cd65c"
+            },
+            {
+                "from": 30,
+                "color": "#ea5353"
+            }
+        ],
+        "min": 0,
+        "max": 50,
+        "sizeThickness": 16,
+        "sizeGap": 4,
+        "sizeKeyThickness": 8,
+        "styleRounded": true,
+        "styleGlow": false,
+        "className": "",
+        "x": 630,
+        "y": 860,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "pv_t2",
+        "type": "ui-gauge",
+        "z": "2cfd559beefc984b",
+        "name": "Nivel",
+        "group": "pv_g_tan",
+        "order": 2,
+        "value": "payload",
+        "valueType": "msg",
+        "width": "0",
+        "height": "3",
+        "gtype": "gauge-half",
+        "gstyle": "needle",
+        "title": "Nivel",
+        "alwaysShowTitle": false,
+        "floatingTitlePosition": "top-left",
+        "units": "%",
+        "icon": "",
+        "prefix": "",
+        "suffix": "",
+        "segments": [
+            {
+                "from": 0,
+                "color": "#ea5353"
+            },
+            {
+                "from": 20,
+                "color": "#5cd65c"
+            },
+            {
+                "from": 90,
+                "color": "#ea5353"
+            }
+        ],
+        "min": 0,
+        "max": 100,
+        "sizeThickness": 16,
+        "sizeGap": 4,
+        "sizeKeyThickness": 8,
+        "styleRounded": true,
+        "styleGlow": false,
+        "className": "",
+        "x": 630,
+        "y": 900,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "pv_t3",
+        "type": "ui-text",
+        "z": "2cfd559beefc984b",
+        "group": "pv_g_tan",
+        "order": 3,
+        "width": 0,
+        "height": 0,
+        "name": "Alarma",
+        "label": "Alarma",
+        "format": "{{msg.payload}}",
+        "layout": "row-spread",
+        "style": false,
+        "font": "",
+        "fontSize": 16,
+        "color": "#717171",
+        "wrapText": false,
+        "className": "",
+        "value": "payload",
+        "valueType": "msg",
+        "x": 630,
+        "y": 940,
+        "wires": []
+    },
+    {
+        "id": "pv_t4",
+        "type": "ui-text",
+        "z": "2cfd559beefc984b",
+        "group": "pv_g_tan",
+        "order": 4,
+        "width": 0,
+        "height": 0,
+        "name": "Enlace",
+        "label": "Enlace",
+        "format": "{{msg.payload}}",
+        "layout": "row-spread",
+        "style": false,
+        "font": "",
+        "fontSize": 16,
+        "color": "#717171",
+        "wrapText": false,
+        "className": "",
+        "value": "payload",
+        "valueType": "msg",
+        "x": 630,
+        "y": 980,
+        "wires": []
+    },
+    {
+        "id": "pv_t5",
+        "type": "ui-text",
+        "z": "2cfd559beefc984b",
+        "group": "pv_g_tan",
+        "order": 5,
+        "width": 0,
+        "height": 0,
+        "name": "Último dato",
+        "label": "Último dato",
+        "format": "{{msg.payload}}",
+        "layout": "row-spread",
+        "style": false,
+        "font": "",
+        "fontSize": 16,
+        "color": "#717171",
+        "wrapText": false,
+        "className": "",
+        "value": "payload",
+        "valueType": "msg",
+        "x": 630,
+        "y": 1020,
+        "wires": []
+    },
+    {
+        "id": "pv_css",
+        "type": "ui-template",
+        "z": "2cfd559beefc984b",
+        "group": "",
+        "page": "",
+        "ui": "pv_ui_base",
+        "name": "colores de los grupos",
+        "order": 0,
+        "width": 0,
+        "height": 0,
+        "head": "",
+        "format": ".pv-bombeo > .v-card { background: #f3f7fd; border-top: 4px solid #0d74ce; }\n.pv-tanque > .v-card { background: #f2faf5; border-top: 4px solid #2e9e5b; }\n.pv-erp    > .v-card { background: #fdf8f0; border-top: 4px solid #c98a1b; }",
+        "storeOutMessages": true,
+        "passthru": true,
+        "resendOnRefresh": true,
+        "templateScope": "site:style",
+        "className": "",
+        "x": 910,
+        "y": 620,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "pv_erp_ini",
+        "type": "inject",
+        "z": "2cfd559beefc984b",
+        "name": "valor inicial",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": true,
+        "onceDelay": "1",
+        "topic": "",
+        "payload": "",
+        "payloadType": "date",
+        "x": 170,
+        "y": 1140,
+        "wires": [
+            [
+                "pv_erp_fn"
+            ]
+        ]
+    },
+    {
+        "id": "pv_erp_in",
+        "type": "mqtt in",
+        "z": "2cfd559beefc984b",
+        "name": "planta/erp/solicitud",
+        "topic": "planta/erp/solicitud",
+        "qos": "0",
+        "datatype": "auto-detect",
+        "broker": "broker",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 170,
+        "y": 1200,
+        "wires": [
+            [
+                "pv_erp_fn"
+            ]
+        ]
+    },
+    {
+        "id": "pv_erp_fn",
+        "type": "function",
+        "z": "2cfd559beefc984b",
+        "name": "al tablero: ERP",
+        "func": "// Grupo ERP: la última solicitud confirmada por Odoo, en filas como los otros grupos.\n// Salidas: 1 Solicitud, 2 Equipo, 3 Prioridad, 4 Motivo, 5 Creada.\nconst nombres = { 'B-101': 'B-101 · Bomba de impulsión', 'TR-01': 'TR-01 · Tanque de reserva' };\nconst p = msg.payload;\nif (msg.topic !== 'planta/erp/solicitud') {      // viene del inject «valor inicial»\n    if (context.get('visto')) { return null; }  // ya llegó una solicitud real: no se pisa\n    return [{ payload: 'sin solicitudes todavía' }, { payload: '—' }, { payload: '—' }, { payload: '—' }, { payload: '—' }];\n}\nif (!p || typeof p !== 'object') { return null; }\ncontext.set('visto', true);\nconst n = Number(p.prioridad) || 0;\nconst estrellas = '★'.repeat(n) + '☆'.repeat(Math.max(0, 3 - n));\nconst motivo = String(p.motivo).replace(' en ' + p.equipo, '');   // el equipo ya va en su fila\nreturn [\n    { payload: '#' + p.id + ' (regla ' + p.regla + ')' },\n    { payload: nombres[p.equipo] || p.equipo },\n    { payload: estrellas + '  (' + p.prioridad + ')' },\n    { payload: motivo },\n    { payload: p.hora }\n];",
+        "outputs": 5,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 400,
+        "y": 1170,
+        "wires": [
+            [
+                "pv_erp_t1"
+            ],
+            [
+                "pv_erp_t2"
+            ],
+            [
+                "pv_erp_t3"
+            ],
+            [
+                "pv_erp_t4"
+            ],
+            [
+                "pv_erp_t5"
+            ]
+        ]
+    },
+    {
+        "id": "pv_erp_t1",
+        "type": "ui-text",
+        "z": "2cfd559beefc984b",
+        "group": "pv_g_erp",
+        "order": 1,
+        "width": 0,
+        "height": 0,
+        "name": "Solicitud",
+        "label": "Solicitud",
+        "format": "{{msg.payload}}",
+        "layout": "row-spread",
+        "style": false,
+        "font": "",
+        "fontSize": 16,
+        "color": "#717171",
+        "wrapText": false,
+        "className": "",
+        "value": "payload",
+        "valueType": "msg",
+        "x": 650,
+        "y": 1110,
+        "wires": []
+    },
+    {
+        "id": "pv_erp_t2",
+        "type": "ui-text",
+        "z": "2cfd559beefc984b",
+        "group": "pv_g_erp",
+        "order": 2,
+        "width": 0,
+        "height": 0,
+        "name": "Equipo",
+        "label": "Equipo",
+        "format": "{{msg.payload}}",
+        "layout": "row-spread",
+        "style": false,
+        "font": "",
+        "fontSize": 16,
+        "color": "#717171",
+        "wrapText": false,
+        "className": "",
+        "value": "payload",
+        "valueType": "msg",
+        "x": 650,
+        "y": 1150,
+        "wires": []
+    },
+    {
+        "id": "pv_erp_t3",
+        "type": "ui-text",
+        "z": "2cfd559beefc984b",
+        "group": "pv_g_erp",
+        "order": 3,
+        "width": 0,
+        "height": 0,
+        "name": "Prioridad",
+        "label": "Prioridad",
+        "format": "{{msg.payload}}",
+        "layout": "row-spread",
+        "style": false,
+        "font": "",
+        "fontSize": 16,
+        "color": "#717171",
+        "wrapText": false,
+        "className": "",
+        "value": "payload",
+        "valueType": "msg",
+        "x": 650,
+        "y": 1190,
+        "wires": []
+    },
+    {
+        "id": "pv_erp_t4",
+        "type": "ui-text",
+        "z": "2cfd559beefc984b",
+        "group": "pv_g_erp",
+        "order": 4,
+        "width": 0,
+        "height": 0,
+        "name": "Motivo",
+        "label": "Motivo",
+        "format": "{{msg.payload}}",
+        "layout": "row-spread",
+        "style": false,
+        "font": "",
+        "fontSize": 16,
+        "color": "#717171",
+        "wrapText": true,
+        "className": "",
+        "value": "payload",
+        "valueType": "msg",
+        "x": 650,
+        "y": 1230,
+        "wires": []
+    },
+    {
+        "id": "pv_erp_t5",
+        "type": "ui-text",
+        "z": "2cfd559beefc984b",
+        "group": "pv_g_erp",
+        "order": 5,
+        "width": 0,
+        "height": 0,
+        "name": "Creada",
+        "label": "Creada",
+        "format": "{{msg.payload}}",
+        "layout": "row-spread",
+        "style": false,
+        "font": "",
+        "fontSize": 16,
+        "color": "#717171",
+        "wrapText": false,
+        "className": "",
+        "value": "payload",
+        "valueType": "msg",
+        "x": 650,
+        "y": 1270,
+        "wires": []
+    },
+    {
+        "id": "pv_plc_i",
+        "type": "inject",
+        "z": "2cfd559beefc984b",
+        "name": "cada 2 s",
+        "props": [
+            {
+                "p": "requestTimeout",
+                "v": "1500",
+                "vt": "num"
+            }
+        ],
+        "repeat": "2",
+        "crontab": "",
+        "once": true,
+        "onceDelay": "1",
+        "topic": "",
+        "x": 140,
+        "y": 1360,
+        "wires": [
+            [
+                "pv_plc_h"
+            ]
+        ]
+    },
+    {
+        "id": "pv_plc_h",
+        "type": "http request",
+        "z": "2cfd559beefc984b",
+        "name": "GET /api/estado",
+        "method": "GET",
+        "ret": "obj",
+        "paytoqs": "ignore",
+        "url": "http://192.168.1.64:8096/api/estado",
+        "tls": "",
+        "persist": false,
+        "proxy": "",
+        "insecureHTTPParser": false,
+        "authType": "",
+        "senderr": false,
+        "headers": [],
+        "x": 330,
+        "y": 1360,
+        "wires": [
+            [
+                "pv_plc_f"
+            ]
+        ]
+    },
+    {
+        "id": "pv_plc_f",
+        "type": "function",
+        "z": "2cfd559beefc984b",
+        "name": "estado del PLC",
+        "func": "// Estado del enlace pasarela-PLC: la pasarela del banco no lo refleja en el StatusCode\n// de OPC UA (sigue en Good con el ultimo valor), pero si en su estado HTTP.\nconst p = msg.payload;\nlet texto;\nif (p && typeof p === 'object' && typeof p.plc === 'boolean') {\n    texto = p.plc ? 'EN LÍNEA' : '⚠ SIN COMUNICACIÓN';\n} else {\n    texto = '⚠ PASARELA SIN RESPUESTA';      // timeout o error de red: payload es texto\n}\nif (texto === context.get('ultimo')) { return null; }   // solo avisa cuando cambia\ncontext.set('ultimo', texto);\nconst hora = new Date().toLocaleTimeString('es-EC', {timeZone: 'America/Guayaquil', hourCycle: 'h23'});\nnode.status({fill: texto === 'EN LÍNEA' ? 'green' : 'red', shape: 'dot', text: texto + ' desde ' + hora});\nreturn { payload: texto + ' desde ' + hora };\n",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 530,
+        "y": 1360,
+        "wires": [
+            [
+                "pv_plc_t"
+            ]
+        ]
+    },
+    {
+        "id": "pv_plc_t",
+        "type": "ui-text",
+        "z": "2cfd559beefc984b",
+        "group": "pv_g_bom",
+        "order": 7,
+        "width": 0,
+        "height": 0,
+        "name": "PLC (vía pasarela)",
+        "label": "PLC (vía pasarela)",
+        "format": "{{msg.payload}}",
+        "layout": "row-spread",
+        "style": false,
+        "font": "",
+        "fontSize": 16,
+        "color": "#717171",
+        "wrapText": true,
+        "className": "",
+        "value": "payload",
+        "valueType": "msg",
+        "x": 740,
+        "y": 1360,
+        "wires": []
+    },
+    {
+        "id": "pv_ep",
+        "type": "OpcUa-Endpoint",
+        "name": "Pasarela OPC UA del banco",
+        "endpoint": "opc.tcp://192.168.1.64:4841/banco/",
+        "secpol": "None",
+        "secmode": "None",
+        "none": true,
+        "login": false,
+        "usercert": false,
+        "usercertificate": "",
+        "userprivatekey": ""
+    },
+    {
+        "id": "broker",
+        "type": "mqtt-broker",
+        "name": "Broker del laboratorio",
+        "broker": "192.168.1.50",
+        "port": "1883",
+        "clientid": "nodered-alumno",
+        "autoConnect": true,
+        "usetls": false,
+        "protocolVersion": "4",
+        "keepalive": "60",
+        "cleansession": true
+    },
+    {
+        "id": "pv_g_bom",
+        "type": "ui-group",
+        "name": "Bombeo (cable, OPC UA)",
+        "page": "pv_ui_page",
+        "width": "2",
+        "height": "1",
+        "order": 1,
+        "showTitle": true,
+        "className": "pv-bombeo",
+        "visible": "true",
+        "disabled": "false",
+        "groupType": "default",
+        "keepLoaded": false,
+        "tab": ""
+    },
+    {
+        "id": "pv_g_tan",
+        "type": "ui-group",
+        "name": "Tanque (radio, LoRaWAN)",
+        "page": "pv_ui_page",
+        "width": "2",
+        "height": "1",
+        "order": 2,
+        "showTitle": true,
+        "className": "pv-tanque",
+        "visible": "true",
+        "disabled": "false",
+        "groupType": "default"
+    },
+    {
+        "id": "pv_ui_base",
+        "type": "ui-base",
+        "name": "Planta PV",
+        "path": "/dashboard",
+        "appIcon": "",
+        "includeClientData": true,
+        "acceptsClientConfig": [
+            "ui-notification",
+            "ui-control"
+        ],
+        "showPathInSidebar": false,
+        "headerContent": "page",
+        "navigationStyle": "default",
+        "titleBarStyle": "default",
+        "showReconnectNotification": true,
+        "notificationDisplayTime": 1,
+        "showDisconnectNotification": true,
+        "allowInstall": false
+    },
+    {
+        "id": "pv_g_erp",
+        "type": "ui-group",
+        "name": "ERP",
+        "page": "pv_ui_page",
+        "width": "2",
+        "height": "1",
+        "order": 3,
+        "showTitle": true,
+        "className": "pv-erp",
+        "visible": "true",
+        "disabled": "false",
+        "groupType": "default"
+    },
+    {
+        "id": "pv_ui_page",
+        "type": "ui-page",
+        "name": "Planta: bombeo, tanque y ERP",
+        "ui": "pv_ui_base",
+        "path": "/planta",
+        "icon": "water-pump",
+        "layout": "grid",
+        "theme": "pv_ui_theme",
+        "breakpoints": [
+            {
+                "name": "Default",
+                "px": 0,
+                "cols": 3
+            },
+            {
+                "name": "Tablet",
+                "px": 576,
+                "cols": 6
+            }
+        ],
+        "order": 1,
+        "className": "",
+        "visible": "true",
+        "disabled": "false"
+    },
+    {
+        "id": "pv_ui_theme",
+        "type": "ui-theme",
+        "name": "Tema PV",
+        "colors": {
+            "surface": "#0d3b66",
+            "primary": "#0d74ce",
+            "bgPage": "#f4f6fa",
+            "groupBg": "#ffffff",
+            "groupOutline": "#cfd6e4"
+        },
+        "sizes": {
+            "density": "compact",
+            "pagePadding": "12px",
+            "groupGap": "12px",
+            "groupBorderRadius": "6px",
+            "widgetGap": "12px"
+        }
+    }
+]

@@ -1,0 +1,971 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+\usepackage[T1]{fontenc}
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{url}
+\usepackage[hidelinks,hypertexnames=false]{hyperref}
+\usepackage{array}
+\usepackage{placeins}
+\usepackage{float}
+\usepackage{needspace}
+\usepackage{pifont}  % estrellas de prioridad de Odoo: \ding{72} llena, \ding{73} vacía
+\DeclareUnicodeCharacter{2605}{\ding{72}}
+\DeclareUnicodeCharacter{2606}{\ding{73}}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc}
+
+% Listados de codigo para los anexos.
+\usepackage{listings}
+\lstset{
+  basicstyle=\ttfamily\scriptsize,
+  keywordstyle=\color{blue!60!black}\bfseries,
+  commentstyle=\color{green!40!black},
+  stringstyle=\color{red!60!black},
+  frame=single, rulecolor=\color{gray!60},
+  breaklines=true, columns=fullflexible, keepspaces=true,
+  showstringspaces=false, numbers=left, numberstyle=\tiny\color{gray},
+  numbersep=4pt, xleftmargin=10pt, captionpos=t,
+  inputencoding=utf8, extendedchars=true,
+  literate={á}{{\'a}}1 {é}{{\'e}}1 {í}{{\'i}}1 {ó}{{\'o}}1 {ú}{{\'u}}1 {Ó}{{\'O}}1 {ñ}{{\~n}}1 {Í}{{\'I}}1 {⚠}{{\alerta}}1
+    {°}{{\textdegree}}1 {·}{{\textperiodcentered}}1 {¿}{{?`}}1
+    {«}{{\guillemotleft}}1 {»}{{\guillemotright}}1 {—}{{\textemdash}}1
+    {★}{{\ding{72}}}1 {☆}{{\ding{73}}}1
+}
+\lstdefinelanguage{JavaScript}{morekeywords={function,var,let,const,return,if,else,new,true,false,null,for,of},
+  sensitive=true, morecomment=[l]{//}, morecomment=[s]{/*}{*/}, morestring=[b]", morestring=[b]'}
+\renewcommand{\lstlistingname}{Listado}
+
+% Colores de los niveles CIM en las figuras.
+\definecolor{n0}{HTML}{7F8C8D}
+\definecolor{n1}{HTML}{1F6FB2}
+\definecolor{n2}{HTML}{1E8449}
+\definecolor{n3}{HTML}{B9770E}
+\definecolor{n4}{HTML}{884EA0}
+\definecolor{otit}{HTML}{C0392B}
+
+% Señal de aviso del indicador «PLC (vía pasarela)», en el texto y en los listados.
+\newcommand{\alerta}{\tikz[baseline=0pt,x=1ex,y=1ex]{\draw[line width=0.4pt,line join=round] (0,0)--(1.2,0)--(0.6,1.05)--cycle; \node[inner sep=0pt,font=\fontsize{3.6}{3.6}\selectfont\bfseries] at (0.6,0.4) {!};}}
+\DeclareUnicodeCharacter{26A0}{\alerta}
+
+% Pirámide CIM: marcas de real, emulado y calculado, y texto de cada nivel.
+\newcommand{\mR}{\textbf{[R]}}
+\newcommand{\mE}{\textbf{[E]}}
+\newcommand{\mC}{\textbf{[C]}}
+\newcommand{\dec}[1]{\\[1pt]\textit{Decisión:} #1}
+\newcommand{\defniv}[2]{\expandafter\def\csname nivtxt#1\endcsname{#2}}
+\defniv{n4}{\textbf{Odoo 17}, módulo Mantenimiento \mR{} (\texttt{l11-odoo} · .63 · 8069), con su PostgreSQL \mR{} (\texttt{l11-odoo-db}, red interna): equipos B-101 y TR-01 y sus solicitudes correctivas.%
+\dec{qué equipo se repara, con qué prioridad, y cuándo se da por cerrada la solicitud («Reparado»).}}
+\defniv{n3}{\textbf{Node-RED, pestaña «Gestión»} \mR{} (\texttt{tab-nodered} · .60 · 1890): reglas R1 y R2, antirrepetición y creación de la solicitud.%
+\dec{si una alarma merece una solicitud (R1: \texttt{Alarma} 10~s seguidos en B-101, prioridad~3; R2: \texttt{alarma\_temp} en TR-01, prioridad~2) y si ya hay una abierta sobre ese equipo.}}
+\defniv{n2}{Pasarela \texttt{l13-opcua} \mR{} (.64 · 4841; estado HTTP en 8096) · UaExpert \mR{} (PC, \texttt{localhost:4841}) · Node-RED, pestaña «Supervisión», y su tablero \mR{} (.60 · 1890) · broker \mR{} (\texttt{tab-broker} · .50 · 1883) · ChirpStack \mR{} (\texttt{l10-chirpstack} · .81 · 8089) y su bridge \mR{} (.80) · pasarela LoRaWAN \mE{} (\texttt{tab-lora} · .70), que entrega al bridge por Semtech UDP 1700, dentro de este nivel.%
+\dec{el operador vigila el estado (presión en ${\approx}1$~s, tanque cada 21~s, PLC en línea) y decide arrancar o rearmar; la pasarela solo decide si deja pasar una escritura (\texttt{Remote}).}}
+\defniv{n1}{ESP32 PLC del tablero~2 \mE{} (\texttt{tab2-esp32plc} · .20 · 502): servidor Modbus TCP y protección de B-101 · ESP32 PLC del tablero~1 con el RN2903 \mE{} (\texttt{tab1-esp32plc}): nodo LoRaWAN de clase~A · Controllino del tablero~1 \mE{} (\texttt{tab1-controllino}): esclavo Modbus RTU. El tablero~1 no tiene IP en la red de planta: habla por RS-485 y por radio.%
+\dec{el PLC~2 para la bomba al llegar a 818 cuentas (8~bar), enclava la alarma y solo admite su rearme bajo 716 (7~bar), sin depender de la red; el Controllino decide las alarmas del tanque (temperatura fuera de [5,~30]~°C, nivel fuera de [20,~90]~\%), que el nodo solo empaqueta y envía cada 21~s.}}
+\defniv{n0}{Tablero~2: potenciómetro de presión en I0.7, REL-A (bomba B-101) y REL-B con el foco de 24~V (baliza) · Tablero~1: P1 en A0 (temperatura) y puente en A1 (nivel fijo en 100~\%) · cableado y antena del 3D \mE{}.%
+\dec{ninguna: se mide y se actúa.}}
+
+% Marca de contenido pendiente: se ve en rojo hasta que la fase correspondiente tenga datos.
+\newcommand{\pend}[1]{\textcolor{red}{#1}}
+\newcommand{\pendiente}[1]{\textcolor{red}{\textit{[Pendiente: #1]}}}
+
+% Imagen o, si aun no existe, recuadro con el nombre esperado.
+\newcommand{\img}[2]{%
+\IfFileExists{Figures/#2.png}{\includegraphics[width=#1]{Figures/#2.png}}{%
+\fbox{\parbox[c][2cm][c]{#1}{\centering\pend{\scriptsize Pendiente: \texttt{\detokenize{#2}}}}}}}
+% Captura en una columna.
+\newcommand{\simfig}[4][0.92\linewidth]{%
+\begin{figure}[!htbp]
+\centering
+\img{#1}{#2}
+\caption{#3}
+\label{#4}
+\end{figure}}
+% Dos capturas apiladas en una columna.
+\newcommand{\dosfigv}[5][0.95\linewidth]{%
+\begin{figure}[!htbp]
+\centering
+\img{#1}{#2}\\{\scriptsize (a)}\\[2pt]
+\img{#1}{#3}\\{\scriptsize (b)}
+\caption{#4}
+\label{#5}
+\end{figure}}
+% Dos capturas lado a lado a todo el ancho.
+\newcommand{\dosfigancha}[6]{%
+\begin{figure*}[!t]
+\centering
+\begin{minipage}[t]{#1\textwidth}\centering\img{\linewidth}{#3}\\{\scriptsize (a)}\end{minipage}\hfill
+\begin{minipage}[t]{#2\textwidth}\centering\img{\linewidth}{#4}\\{\scriptsize (b)}\end{minipage}
+\caption{#5}
+\label{#6}
+\end{figure*}}
+
+% Mas figuras por pagina y menos texto minimo, para que no queden columnas a medias.
+\renewcommand{\topfraction}{0.9}
+\renewcommand{\bottomfraction}{0.8}
+\renewcommand{\textfraction}{0.07}
+\renewcommand{\floatpagefraction}{0.8}
+\renewcommand{\dbltopfraction}{0.9}
+\renewcommand{\dblfloatpagefraction}{0.8}
+\setcounter{topnumber}{3}
+\setcounter{bottomnumber}{3}
+\setcounter{totalnumber}{6}
+\setcounter{dbltopnumber}{2}
+% En columnas solo de figuras, apilarlas desde arriba en vez de repartirlas a lo alto.
+\makeatletter
+\setlength{\@fptop}{0pt}
+\setlength{\@fpsep}{10pt plus 2pt}
+\setlength{\@fpbot}{0pt plus 1fil}
+\setlength{\@dblfptop}{0pt}
+\setlength{\@dblfpsep}{10pt plus 2pt}
+\setlength{\@dblfpbot}{0pt plus 1fil}
+\makeatother
+\setlength{\intextsep}{6pt plus 2pt minus 2pt}
+\setlength{\abovecaptionskip}{3pt}
+
+\begin{document}
+
+\title{Proyecto PV: del campo al ERP con Modbus TCP, OPC UA, LoRaWAN, Node-RED y Odoo en el banco virtual 3D}
+
+\author{
+\IEEEauthorblockN{Diego Armando Cáceres Lamar}
+\IEEEauthorblockA{
+\textit{Maestría en Ciencias de la Ingeniería Eléctrica}\\
+\textit{Universidad de Cuenca}\\
+Cuenca, Ecuador\\
+diego.caceres@ucuenca.edu.ec}
+}
+
+\maketitle
+\raggedbottom
+
+\begin{abstract}
+Se integra en el banco virtual 3D una estación de bombeo y un tanque remoto, del campo al ERP. La presión viaja por cable: un ESP32 PLC la sirve por Modbus TCP y la protege por sobrepresión, y una pasarela la publica en OPC UA. La temperatura del tanque viaja por LoRaWAN hasta ChirpStack y MQTT. Node-RED une ambos caminos en un tablero y crea en Odoo, por JSON-RPC, solicitudes de mantenimiento sin duplicados. En la prueba extremo a extremo, un cambio simultáneo llegó al tablero en ${\approx}1$~s por cable y en ${\approx}8$~s por radio, que transmite cada 21~s. Al quitar el cable del PLC, la pasarela detectó el fallo en menos de 3~s, pero OPC UA siguió entregando el último valor con calidad Good; un indicador propio lo hizo visible. La protección local, la radio y Odoo siguieron funcionando, y todo se recuperó solo.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Modbus TCP, OPC UA, LoRaWAN, Node-RED, Odoo, pirámide CIM
+\end{IEEEkeywords}
+
+% =====================================================================
+\section{Introducción}
+
+En el sistema de agua de una planta conviven dos clases de dato. La presión de impulsión de una bomba se mide junto al cuarto de control, admite lectura y mando y tiene que llegar en décimas de segundo. El nivel y la temperatura de un tanque de reserva alejado, sin canalización de datos, basta conocerlos cada pocos minutos. Tratarlos igual obliga a una de dos malas soluciones: tender cable hasta un sitio remoto, o confiar el control de la bomba a un enlace lento y con pérdidas. Por eso el sistema necesita dos caminos: uno cableado y determinista para lo que se controla, y otro de radio de largo alcance para lo que solo se monitorea \cite{guia}.
+
+Este proyecto integra ese caso en el banco virtual 3D del laboratorio \cite{guia}. La estación de bombeo EB-01 está en el tablero~2: su ESP32 PLC gobierna la bomba B-101 como servidor Modbus TCP \cite{modbus_ap,modbus_tcp}, la protege por sobrepresión y una pasarela la publica como objeto OPC UA \cite{iec62541}. El tanque remoto TR-01 está en el tablero~1: su nodo LoRaWAN de clase~A \cite{lorawan104} envía la telemetría a ChirpStack, que la entrega por MQTT \cite{mqtt311,chirpstack_mqtt}. Los dos caminos convergen en un tablero único de Node-RED \cite{nodered}, y una alarma sostenida crea sola una solicitud de mantenimiento correctivo en Odoo a través de su API externa \cite{odoo_api}. Así, un dato que nace en un sensor termina como documento de gestión, recorriendo los cinco niveles de la pirámide CIM \cite{iec62264} (Fig.~\ref{fig:arq}).
+
+La regla de diseño es que ninguna protección depende de los niveles superiores: la de sobrepresión vive en el PLC de bombeo y debe actuar aunque caigan la pasarela, el broker, Node-RED y Odoo. Desde arriba solo se supervisa y se registra. El proyecto se realizó de forma individual y en modalidad remota, con todas las piezas en contenedores Docker del computador propio.
+
+\begin{figure*}[!t]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+  caja/.style={draw=#1,fill=#1!10,line width=0.7pt,rounded corners=2pt,minimum height=1.25cm,align=center,font=\scriptsize,text width=2.45cm},
+  flecha/.style={-{Latex[length=2mm]},thick,draw=black!70},
+  prueba/.style={-{Latex[length=2mm]},thick,draw=n2,dashed},
+  et/.style={font=\tiny,align=center},
+  fila/.style={font=\scriptsize\bfseries,anchor=west}]
+  \node[fila,text=n1] at (-1.35,1.05) {Camino de control, por cable (tablero 2)};
+  \node[fila,text=n3!80!black] at (-1.35,-2.3) {Camino de monitoreo, por radio (tablero 1)};
+  % Camino de control
+  \node[caja=n0] (pot2) at (0,0)  {\textbf{Campo de la bomba}\\potenciómetro en I0.7\\presión 0--10~bar};
+  \node[caja=n1] (plc2) at (4.0,0)  {\textbf{ESP32 PLC (T2)}\\servidor Modbus TCP\\192.168.1.20:502};
+  \node[caja=n2] (opc)  at (8.0,0)  {\textbf{Pasarela l13-opcua}\\Modbus $\rightarrow$ OPC UA\\192.168.1.64:4841};
+  \node[caja=n2,dashed,minimum height=0.9cm] (uax) at (8.0,2.0) {\textbf{UaExpert}\\cliente de ingeniería};
+  \node[caja=n3] (nr)   at (16.0,0)   {\textbf{Node-RED} (.60:1890)\\tablero único\\reglas R1 y R2};
+  \node[caja=n4] (odoo) at (16.0,2.2) {\textbf{Odoo 17}\\192.168.1.63:8069\\Mantenimiento};
+  % Camino de monitoreo
+  \node[caja=n0] (pot1) at (0,-3.3)  {\textbf{Campo del tanque}\\P1 en A0: temperatura\\puente en A1: nivel};
+  \node[caja=n1] (ctl)  at (4.0,-3.3)  {\textbf{Controllino (T1)}\\esclavo Modbus RTU};
+  \node[caja=n1] (esp1) at (8.0,-3.3)  {\textbf{ESP32 PLC (T1)}\\nodo LoRaWAN\\clase A, US915};
+  \node[caja=n2] (gw)   at (12.0,-3.3) {\textbf{Pasarela LoRaWAN}\\192.168.1.70\\sub-banda 2};
+  \node[caja=n2] (cs)   at (16.0,-3.3) {\textbf{ChirpStack} (.81)\\bridge .80\\broker MQTT .50};
+  % Flechas del control
+  \draw[flecha] (pot2) -- node[et,above]{analógica}node[et,below]{0--1023} (plc2);
+  \draw[flecha] (plc2) -- node[et,above]{Modbus TCP}node[et,below]{FC3, 10 reg.} (opc);
+  \draw[prueba] (opc) -- node[et,right]{OPC UA} (uax);
+  \draw[flecha] (opc) -- node[et,above]{OPC UA}node[et,below]{suscripción a \texttt{ns=2;s=Bombeo.*}} (nr);
+  % Flechas del monitoreo
+  \draw[flecha] (pot1) -- node[et,above]{A0, A1} (ctl);
+  \draw[flecha] (ctl) -- node[et,above]{RS-485}node[et,below]{Modbus RTU} (esp1);
+  \draw[flecha] (esp1) -- node[et,above]{LoRa}node[et,below]{915~MHz} (gw);
+  \draw[flecha] (gw) -- node[et,above]{Semtech UDP}node[et,below]{1700} (cs);
+  \draw[flecha] (cs) -- node[et,right]{MQTT 1883}node[et,left]{\texttt{planta/lorawan/...}} (nr);
+  \draw[flecha] (nr) -- node[et,right]{JSON-RPC}node[et,left]{HTTP 8069} (odoo);
+\end{tikzpicture}}
+\caption{Los dos caminos del dato en el banco virtual, con direcciones de la red \texttt{tab\_lan} (192.168.1.0/24) y puertos. El color indica el nivel CIM de cada pieza (Fig.~\ref{fig:piramide}); el borde punteado marca el cliente de prueba.}
+\label{fig:arq}
+\end{figure*}
+
+% =====================================================================
+\section{Marco teórico}
+
+\subsection{La pirámide CIM y la frontera OT/IT}
+
+La norma IEC 62264-1, derivada de ISA-95, ordena las funciones de una empresa industrial en niveles jerárquicos y define la interfaz entre el control y la gestión \cite{iec62264}. En la nomenclatura del curso, el Nivel~0 es el campo (sensores y actuadores, milisegundos), el Nivel~1 el control (PLC, de 1 a 100~ms), el Nivel~2 la supervisión (segundos), el Nivel~3 la gestión de operaciones o MES (minutos) y el Nivel~4 el ERP (horas a días) \cite{guia}. Cuanto más se sube, más lento y más agregado es el dato, y más se aleja de la decisión física. Entre los niveles~2 y~3 pasa la frontera entre la tecnología de operación (OT), que prioriza la disponibilidad y el determinismo, y la tecnología de la información (IT), que prioriza la confidencialidad y la integración \cite{orellana}.
+
+\subsection{Modbus TCP}
+\label{sec:modbus}
+
+Modbus es un protocolo de aplicación cliente/servidor: el cliente envía una petición con un código de función y el servidor responde con los datos o con una excepción \cite{modbus_ap}. En TCP, la unidad de datos (PDU) va precedida de la cabecera MBAP de 7~B: identificador de transacción (2~B), identificador de protocolo (2~B, siempre 0), longitud (2~B) e identificador de unidad (1~B). La trama no lleva CRC, porque la integridad la garantizan TCP y la verificación de Ethernet, y el servidor escucha en el puerto 502 \cite{modbus_tcp}. Sobre los registros \textit{holding} de 16~bits, la función~3 lee un bloque de registros y las funciones~6 y~16 escriben uno o varios. Si se pide una dirección que el servidor no tiene, responde la excepción~02 (\textit{Illegal Data Address}), con el código de función más 0x80 \cite{modbus_ap}.
+
+\subsection{OPC UA}
+
+OPC UA (IEC 62541) separa el transporte de la semántica: el servidor expone un espacio de direcciones de nodos con nombre, tipo y permisos, y el cliente lo explora, lee, escribe o se suscribe \cite{iec62541,mahnke}. Cada nodo se identifica con un NodeId formado por un índice de espacio de nombres y un identificador, que puede ser de texto, como \texttt{ns=2;s=Bombeo.Presion}. Cada valor viaja con un código de estado (\textit{Good} cuando es válido) y marcas de tiempo. En una suscripción, el servidor muestrea los elementos monitoreados y solo notifica los cambios, de modo que el cliente no necesita sondear \cite{iec62541}. Una pasarela Modbus/OPC UA añade así lo que Modbus no tiene: nombre, tipo, calidad del dato y control de acceso.
+
+\subsection{LoRaWAN, MQTT y Node-RED}
+
+LoRaWAN es una red de área amplia y bajo consumo en estrella de estrellas: la pasarela reenvía por IP lo que oye y el servidor de red autentica, deduplica y entrega las tramas \cite{lorawan104}. Un nodo de clase~A solo escucha tras transmitir, por lo que sirve para telemetría lenta y no para mando. ChirpStack publica cada ascendente decodificado por MQTT en el tópico \texttt{application/\{id\}/device/\{DevEUI\}/event/up} \cite{chirpstack_mqtt}. MQTT es un protocolo de publicación/suscripción a través de un \textit{broker}, con tópicos jerárquicos, comodines y tres niveles de calidad de servicio \cite{mqtt311}. Node-RED es un entorno de programación por flujos sobre Node.js, en el que los mensajes pasan de nodo en nodo por cables \cite{nodered}.
+
+\subsection{La API externa de Odoo}
+
+Odoo expone su ORM a sistemas externos por XML-RPC y JSON-RPC \cite{odoo_api}. El servicio \texttt{common} autentica al usuario y devuelve su identificador (\texttt{uid}), y el servicio \texttt{object} ejecuta cualquier método de un modelo con \texttt{execute\_kw(db, uid, clave, modelo, método, args, kwargs)}. Con JSON-RPC, la llamada es un POST a \texttt{/jsonrpc} con \texttt{service}, \texttt{method} y \texttt{args} en \texttt{params}. En el módulo Mantenimiento, los equipos son el modelo \texttt{maintenance.equipment} y las solicitudes el modelo \texttt{maintenance.request}: crear una solicitud es una llamada a \texttt{create}, y comprobar si ya hay una abierta puede resolverse con \texttt{search\_count}.
+
+% =====================================================================
+\section{Metodología}
+
+\subsection{Pirámide CIM del sistema}
+
+La Fig.~\ref{fig:piramide} ubica cada elemento en su nivel, con su contenedor, su dirección y el protocolo que cruza cada frontera. Node-RED ocupa dos niveles: su tablero es supervisión (Nivel~2) y su flujo de reglas hace de gestión de mantenimiento (Nivel~3), por eso se organiza en dos pestañas, «Supervisión» y «Gestión». La pasarela OPC UA, ChirpStack y la pasarela de radio van al Nivel~2 porque no deciden nada sobre el proceso: traducen y entregan. UaExpert es el cliente de ingeniería con el que se valida ese nivel, no una pieza del lazo \cite{guia}.
+
+\begin{figure*}[!t]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+  txtn/.style={font=\scriptsize\bfseries,text=white,align=center},
+  elem/.style={draw=#1,fill=#1!8,line width=0.6pt,rounded corners=2pt,anchor=west,align=left,font=\scriptsize,text width=11.2cm,inner sep=2.5pt},
+  prot/.style={font=\scriptsize,anchor=west,align=left,text=black!80,fill=white,inner sep=1.5pt,text width=3.6cm}]
+  % Pirámide escalonada: del campo (abajo, ms) al ERP (arriba, horas a días); cada escalón tiene la altura de su texto
+  \foreach \yb/\h/\c/\w/\t in {0/1.25/n0/2.4/{Nivel 0 · Campo\\milisegundos},1.35/2.45/n1/2.1/{Nivel 1 · Control\\1--100 ms},3.9/2.4/n2/1.8/{Nivel 2 · Supervisión\\segundos},6.4/1.55/n3/1.5/{Nivel 3 · MES\\minutos},8.05/1.3/n4/1.2/{Nivel 4 · ERP\\horas a días}}{
+    \fill[\c!85] (-\w,\yb) rectangle (\w,\yb+\h);
+    \node[txtn] at (0,\yb+\h/2) {\t};
+    \node[elem=\c,minimum height=\h cm] at (2.6,\yb+\h/2) {\csname nivtxt\c\endcsname};
+  }
+  % Frontera OT/IT entre los niveles 2 y 3
+  \draw[otit,line width=1.2pt,dashed] (-3.0,6.35) -- (17.85,6.35);
+  \node[font=\tiny\bfseries,text=otit,anchor=south west,inner sep=1pt] at (-3.0,6.37) {ZONA IT};
+  \node[font=\tiny\bfseries,text=otit,anchor=north west,inner sep=1pt] at (-3.0,6.33) {ZONA OT};
+  % Protocolos en cada frontera
+  \node[prot] at (14.15,8.0) {HTTP + JSON-RPC (8069, \texttt{execute\_kw})};
+  \node[prot] at (14.15,6.35) {OPC UA (suscripción, 4841) · MQTT 1883};
+  \node[prot] at (14.15,3.85) {Modbus TCP 502 (FC3 cada 0.5~s) · LoRaWAN US915, SF9, cada 21~s, por el aire \mC{} (RSSI y SNR de un modelo)};
+  \node[prot] at (14.15,1.3) {E/S analógica (I0.7, A0, A1) y de relé (REL-A, REL-B) · Modbus RTU (RS-485)};
+\end{tikzpicture}}
+\caption{Pirámide CIM del sistema, validada en la F6. Cada elemento lleva su contenedor, su dirección en \texttt{tab\_lan}, su puerto y una marca: \mR{} real, \mE{} emulado o \mC{} calculado \cite{guia}; cada nivel indica la decisión que se toma allí, y a la derecha va el protocolo que cruza cada frontera. Los puertos son los publicados en el PC (127.0.0.1); el broker (1883) y el estado HTTP de la pasarela (8096) solo se alcanzan dentro de \texttt{tab\_lan}. La línea roja separa la zona OT de la zona IT.}
+\label{fig:piramide}
+\end{figure*}
+
+\subsection{Contrato de datos}
+
+El contrato de datos es común a todo el proyecto y no se renegocia \cite{guia}. El PLC de bombeo sirve diez registros \textit{holding} (0--9) en la unidad~1, porque la pasarela OPC UA los lee en una sola petición FC3, pero solo cuatro tienen significado (Tabla~\ref{tab:registros}); los demás quedan en 0.
+
+\begin{table}[!htbp]
+\caption{Registros holding del PLC de bombeo (ESP32 PLC del tablero 2, unidad 1, base 0)}
+\label{tab:registros}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{clll}
+\hline
+\textbf{Reg.} & \textbf{Significado} & \textbf{Contenido} & \textbf{E/S} \\
+\hline
+{[0]} & Presión de impulsión & 0--1023 cuentas $\equiv$ 0--10.0~bar & I0.7 \\
+{[1]} & Bomba en marcha & realimentación del actuador & REL-A \\
+{[4]} & Orden de la bomba B-101 & 1 = marcha & REL-A \\
+{[5]} & Alarma de sobrepresión & 1 = enclavada (baliza) & REL-B \\
+\hline
+\end{tabular}
+\end{table}
+
+\textit{Escala.} La escala de 0--10~bar es convencional: el potenciómetro del tablero~2 hace de transmisor lineal de presión. El ADC del ESP32 es de 12~bits, así que el programa escala la lectura a 10~bits:
+\begin{equation}
+N = \left\lfloor \frac{1023\,A}{4095} \right\rfloor, \qquad p = \frac{10\,N}{1023}~\mathrm{bar},
+\label{eq:escala}
+\end{equation}
+con $A$ la cuenta del ADC y $N$ el valor del registro~[0]. La resolución es de $10/1023 = 9.8$~mbar por cuenta.
+
+\textit{Protección local.} Con la bomba en marcha, si el registro~[0] alcanza $P_{ALM} = 818$ cuentas (8.0~bar), el PLC para la bomba y enclava la alarma. El enclavamiento no se libera solo: se rearma escribiendo 0 en el registro~[5], y únicamente si la presión bajó de $P_{REARME} = 716$ cuentas (7.0~bar). La banda de histéresis, de 102 cuentas (1.0~bar), evita que la alarma oscile cuando la presión ronda el umbral.
+
+\textit{Modelo OPC UA.} La pasarela publica el objeto \texttt{Bombeo} en el espacio de nombres \url{http://ucuenca.edu.ec/banco} (índice~2) con identificadores de texto (Tabla~\ref{tab:opcua}). \texttt{Remote} no tiene registro: es el interbloqueo de control remoto; mientras vale \texttt{false}, la pasarela rechaza toda escritura hacia el PLC \cite{guia}.
+
+\begin{table}[!htbp]
+\caption{Modelo OPC UA del objeto Bombeo}
+\label{tab:opcua}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{llcll}
+\hline
+\textbf{Variable} & \textbf{Tipo} & \textbf{Reg.} & \textbf{Acceso} & \textbf{NodeId} \\
+\hline
+Presion & UInt16 & 0 & L & {\scriptsize\texttt{ns=2;s=Bombeo.Presion}} \\
+BombaMarcha & Boolean & 1 & L & {\scriptsize\texttt{ns=2;s=Bombeo.BombaMarcha}} \\
+Bomba & Boolean & 4 & L/E & {\scriptsize\texttt{ns=2;s=Bombeo.Bomba}} \\
+Alarma & Boolean & 5 & L/E & {\scriptsize\texttt{ns=2;s=Bombeo.Alarma}} \\
+Remote & Boolean & -- & L/E & {\scriptsize\texttt{ns=2;s=Bombeo.Remote}} \\
+\hline
+\multicolumn{5}{l}{\scriptsize L: lectura; L/E: lectura y escritura.} \\
+\end{tabular}
+\end{table}
+
+\textit{Tanque y reglas.} El nodo del tanque reutiliza la trama binaria y el decodificador de la práctica de LoRaWAN, con alarmas de temperatura fuera de [5,~30]~°C y de nivel fuera de [20,~90]~\%. Node-RED republica los valores en \texttt{planta/lorawan/...} y \texttt{planta/bombeo/...}, y aplica dos reglas: R1 crea una solicitud correctiva de prioridad~3 sobre B-101 si \texttt{Bombeo.Alarma} sigue en \texttt{true} durante 10~s, y R2 crea una de prioridad~2 sobre TR-01 ante un ascendente con \texttt{alarma\_temp} en \texttt{true}. Ninguna crea una solicitud si ya hay otra abierta sobre el mismo equipo \cite{guia}. El nodo envía cada 21~s; la Sección~\ref{sec:metf3} justifica ese periodo.
+
+\textit{Diferencias declaradas.} La Tabla~\ref{tab:desvios} reúne lo que el sistema añade a la Tabla PV.4 de la guía o resuelve de una forma que ella deja abierta, cada punto con su justificación. Ninguno cambia los tópicos que comprueba el autocorrector ni las reglas R1 y R2.
+
+\begin{table}[!htbp]
+\caption{Diferencias declaradas respecto del contrato de datos (Tabla PV.4 de la guía)}
+\label{tab:desvios}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{>{\raggedright\arraybackslash}p{3.2cm}>{\raggedright\arraybackslash}p{4.7cm}}
+\hline
+\textbf{Diferencia} & \textbf{Justificación} \\
+\hline
+Tópico extra \texttt{planta/\allowbreak bombeo/\allowbreak marcha} (registro~[1], REL-A) & La orden no es la marcha: si hay orden y la bomba no gira, falló el actuador. \\[2pt]
+\texttt{planta/\allowbreak bombeo/\allowbreak presion} en cuentas 0--1023; el tablero la pasa a bar & Es el valor del registro, sin redondeo; la escala de 10~bar es convencional \eqref{eq:escala} y se aplica solo al mostrarla. \\[2pt]
+\textit{Retain} en \texttt{planta/\allowbreak bombeo/*} y en \texttt{planta/\allowbreak erp/\allowbreak solicitud}, este con QoS~1 & La suscripción OPC UA solo notifica cambios y las solicitudes son esporádicas: quien se conecta después recibe el último valor. QoS~1 asegura la entrega de cada solicitud. \\[2pt]
+R1 con su propia suscripción OPC UA en la pestaña «Gestión»: segunda sesión de Node-RED & La gestión no depende del flujo de supervisión, como en la separación OT/IT de la Sección~\ref{sec:otit}; la sesión extra la atiende la pasarela, no el PLC. \\[2pt]
+Equipos buscados por su TAG (\texttt{search\_read}), no por un identificador escrito a mano & Los identificadores dependen de la base (el 2 quedó libre al borrar un registro); el TAG es estable. \\[2pt]
+\texttt{planta/\allowbreak lorawan/\allowbreak alarma} vale siempre 1 & El puente deja A1 al máximo: el nivel marca 100~\% y su alarma ($>$~90~\%) está siempre activa. Por eso R2 mira solo \texttt{alarma\_temp}. \\[2pt]
+Periodo del nodo: 21~s con DR1 (SF9) & La guía lo deja al grupo; es el mínimo que admite el 1~\% de ciclo de trabajo con 205.8~ms en el aire (Sección~\ref{sec:metf3}). \\[2pt]
+Indicador «PLC (vía pasarela)» en el grupo Bombeo: lee cada 2~s el estado HTTP de la pasarela (\texttt{/api/\allowbreak estado}, puerto 8096), fuera de OPC UA & Al perder el PLC, la pasarela del banco conserva el último valor con calidad Good; su campo \texttt{plc} es lo único que delata el fallo (Paso 33). \\
+\hline
+\end{tabular}
+\end{table}
+
+\subsection{Despliegue del entorno (F0)}
+
+El banco levanta en Docker una pila por práctica, y el botón «Preparar el tablero» del portal retira los contenedores de las demás pilas, conserva sus volúmenes, devuelve los PLC a su programa de fábrica y borra el cableado del 3D. Por eso las pilas se prepararon en este orden: primero la de la pasarela OPC UA (L13), después la de Odoo (L11), esperando a que su MES terminara de crear la base de datos \texttt{banco}, y por último la de LoRaWAN (L10), la única vez que se pulsó ese botón.
+
+Después se levantaron a mano las otras dos pilas. Odoo se arrancó con \texttt{docker compose -p l11 up -d odoo}: al nombrar solo el servicio \texttt{odoo} arrancan Odoo y su PostgreSQL, pero no el MES de esa práctica, que escribiría en el registro~[4] de un PLC. En el \texttt{docker-compose.yml} de la pasarela OPC UA se cambió una sola línea, \texttt{OPCUA\_PLC}, de \texttt{192.168.1.10:502} a \texttt{192.168.1.20:502}, porque el PLC de bombeo es el del tablero~2 (Anexo~B), y se levantó con \texttt{docker compose -p l13 up -d}. La Tabla~\ref{tab:contenedores} resume los siete contenedores. Al terminar cada sesión, las pilas de Odoo y de la pasarela se detienen con \texttt{stop} y no con \texttt{down -v}, que borraría sus volúmenes.
+
+\begin{table}[!htbp]
+\caption{Contenedores del sistema (F0)}
+\label{tab:contenedores}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lll}
+\hline
+\textbf{Contenedor} & \textbf{Función} & \textbf{IP · puerto} \\
+\hline
+\texttt{l13-opcua} & pasarela Modbus/OPC UA & .64 · 4841 \\
+\texttt{l11-odoo} & Odoo 17 (ERP) & .63 · 8069 \\
+\texttt{l11-odoo-db} & PostgreSQL 15 (Odoo) & red interna \\
+\texttt{l10-chirpstack} & servidor de red LoRaWAN & .81 · 8089 \\
+\texttt{l10-gateway-bridge} & bridge UDP/MQTT & .80 \\
+\texttt{l10-postgres} & BD de ChirpStack & red interna \\
+\texttt{l10-redis} & caché de ChirpStack & red interna \\
+\hline
+\end{tabular}
+\end{table}
+
+\subsection{PLC de bombeo (F1)}
+
+En el 3D se cableó el tablero~2, que «Preparar» deja sin un solo cable: el Ethernet del ESP32 PLC al puerto~1 de su switch, el del PC del banco (192.168.1.100) al puerto~2, un USB del PC al micro USB del ESP32 para programarlo, y el potenciómetro a I0.7, 5~V y GND. Para hacer visible la salida REL-B se cableó además el foco de 24~V de la bandeja de componentes entre la borna REL-B y 0~V, como baliza de sobrepresión.
+
+El programa (Anexo~A) parte del servidor Modbus TCP del ESP32 con cuatro cambios: la dirección 192.168.1.20 con una MAC distinta de la del tablero~1; diez registros, de los que solo se usan los cuatro de la Tabla~\ref{tab:registros}; la protección por sobrepresión con histéresis y enclavamiento; y que esa lógica corra en cada vuelta del programa, haya o no un cliente conectado. Cada vuelta sigue el ciclo de un autómata: atiende a los clientes, lee la presión y la escala con \eqref{eq:escala}, procesa un rearme pedido, evalúa la protección, escribe los relés y actualiza los registros. La Tabla~\ref{tab:logica} resume el comportamiento.
+
+\begin{table}[!htbp]
+\caption{Lógica de protección del programa del PLC de bombeo}
+\label{tab:logica}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{>{\raggedright\arraybackslash}p{3.6cm}>{\raggedright\arraybackslash}p{4.3cm}}
+\hline
+\textbf{Condición} & \textbf{Efecto} \\
+\hline
+Bomba en marcha y $N \geq 818$ & alarma enclavada: [5]~=~1, REL-B cerrado; bomba parada: [1]~=~[4]~=~0 \\
+Alarma y escritura de 0 en [5] con $N < 716$ & rearme: [5]~=~0; la bomba sigue parada \\
+Alarma y escritura de 0 en [5] con $N \geq 716$ & rearme rechazado: [5] vuelve a 1 \\
+Alarma y escritura de 1 en [4] & orden anulada: [4] vuelve a 0 \\
+\hline
+\end{tabular}
+\end{table}
+
+Se tomaron dos decisiones de diseño. Primera: el registro~[1] copia el estado de REL-A, porque el banco no tiene el contacto auxiliar de un contactor; en planta debe venir de una entrada cableada a ese contacto, para detectar una orden que no se cumplió. Segunda: tras un rearme la bomba no arranca sola, como un guardamotor disparado; alguien debe volver a dar la orden.
+
+\textit{Procedimiento de prueba.} Desde la Terminal del PC del banco se leyó el mapa con \texttt{mbpoll -m tcp -a 1 -t 4 -0 -r 0 -c 10 -1 192.168.1.20}, se arrancó la bomba escribiendo 1 en el registro~[4] (\texttt{-r 4 ... 1}) y se intentó rearmar escribiendo 0 en el registro~[5] (\texttt{-r 5 ... 0}). La presión se fijó con el control «POT~T2» del portal, que da la posición del potenciómetro en porcentaje, en la secuencia 50~\%, arranque, 85~\%, 75~\% y 60~\%. El 85~\% cruza $P_{ALM}$, el 75~\% queda dentro de la banda de histéresis y el 60~\% por debajo de $P_{REARME}$. En cada punto se registraron el monitor serie, la lectura de mbpoll y el estado del foco.
+
+\subsection{Pasarela OPC UA (F2)}
+
+La pasarela es un programa en Python, con asyncua como servidor OPC UA y pymodbus como cliente Modbus, que construye su espacio de direcciones a partir de \texttt{modelo.json}. Se reemplazó el modelo de fábrica, de dos variables, por el objeto \texttt{Bombeo} de la Tabla~\ref{tab:opcua} (Anexo~C): cada variable declara su nombre, su tipo, su registro y si es escribible; \texttt{Remote} se declara como interbloqueo, y los NodeId se piden de texto. Tras \texttt{docker restart l13-opcua}, el registro del contenedor confirmó «Servidor OPC UA en opc.tcp://0.0.0.0:4841/banco/ con 5 variables».
+
+La pasarela lee los diez registros del PLC con una FC3 cada 0.5~s y copia cada uno en su variable. Cuando un cliente escribe una variable escribible, la traslada al PLC con una FC6; si \texttt{Remote} vale \texttt{false}, deshace la escritura y la cuenta como rechazada. Su estado (conexión con el PLC, sesiones, suscripciones, escrituras y rechazadas) se consulta desde la Terminal del PC del banco con \texttt{curl http://192.168.1.64:8096/api/estado}.
+
+\textit{Procedimiento de prueba.} UaExpert se conectó al endpoint \texttt{opc.tcp://localhost:4841/banco/} sin seguridad (None) y como usuario anónimo. Se exploró el espacio de direcciones, se leyeron los atributos de \texttt{Presion} y se suscribieron las cinco variables en la vista Data Access mientras se movía POT~T2. Después se intentó escribir en \texttt{Bomba} y \texttt{Alarma} con \texttt{Remote} en \texttt{false}; se repitió la escritura de \texttt{Bomba} con \texttt{Remote} en \texttt{true}, y al final se devolvieron \texttt{Bomba} y \texttt{Remote} a \texttt{false}, el estado seguro. El estado de la pasarela se leyó tras los intentos rechazados y al final.
+
+\subsection{Tanque remoto por LoRaWAN (F3)}
+\label{sec:metf3}
+
+\textit{Montaje.} En el tablero~1 se atornilló la antena al conector SMA del ESP32 PLC, se alimentó el potenciómetro P1 a 24~V con su cursor en A0 del Controllino, como sensor de temperatura, y se puenteó A1 a la alimentación como sensor de nivel. Con el puente, A1 lee 1023 cuentas, el nivel queda en 100~\% y su alarma, siempre activa, sirve de testigo permanente; la temperatura se varía con POT~T1.
+
+\textit{Programas.} El Controllino es esclavo Modbus RTU (unidad~1, 19\,200~bit/s, 8N1, sobre RS-485) y publica tres registros: [0], la lectura de A0 en cuentas del ADC (0--1023); [8], la de A1; y [9], el estado, con el bit~0 activo si la temperatura sale de [5,~30]~°C y el bit~1 activo si el nivel sale de [20,~90]~\%. El esclavo convierte las cuentas a décimas, $\lfloor c \cdot 1000/1023 \rfloor$, solo para evaluar esas alarmas; la conversión que viaja en la trama la hace el nodo con la misma escala, de modo que 202 cuentas son 197 décimas, 19.7~°C, y 1023 cuentas son 100.0~\%. El ESP32 PLC es maestro RTU de ese esclavo y nodo LoRaWAN de clase~A: maneja el módulo RN2903, se une por OTAA con el plan de canales TTN\_US y, en cada envío, arma la trama binaria de 9~B de la práctica de LoRaWAN (Tabla~\ref{tab:trama}). Con la cabecera LoRaWAN de 13~B, cada subida ocupa 22~B en el aire. Las claves de la sesión no se reproducen en este informe.
+
+\begin{table}[!htbp]
+\caption{Trama de aplicación del nodo del tanque (9~B), con el primer envío de la F3}
+\label{tab:trama}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{2pt}
+\begin{tabular}{clll}
+\hline
+\textbf{Bytes} & \textbf{Campo} & \textbf{Valor} & \textbf{Significado} \\
+\hline
+0 & versión y alarmas & \texttt{0x14} & versión 1; A\_T = 0, A\_N = 1 \\
+1--2 & temperatura & \texttt{0x00C5} = 197 & 19.7~°C \\
+3--4 & nivel & \texttt{0x03E8} = 1000 & 100.0~\% \\
+5--8 & marca de tiempo & \texttt{0x6B23641E} & tiempo Unix del nodo \\
+\hline
+\end{tabular}
+\end{table}
+
+\textit{Red.} La pasarela HT-M7603, de 8 canales, tiene la dirección 192.168.1.70 y su enlace de retorno (\textit{backhaul}) es el cable Ethernet al switch del tablero~1. Escucha la sub-banda~2 (FSB~2: canales 8--15 de 125~kHz y el 65, de 500~kHz), la misma que usa el nodo con TTN\_US y la región \texttt{us915\_1} de ChirpStack; si no coincidieran, el nodo transmitiría en canales que nadie escucha. Su \textit{packet forwarder} Semtech UDP entrega cada trama a 192.168.1.80:1700, que es \texttt{l10-gateway-bridge}; el bridge la publica en el broker MQTT de 192.168.1.50 (tópicos \texttt{us915\_1/gateway/...}), y \texttt{l10-chirpstack}, en 192.168.1.81, la autentica, la descifra, la decodifica y publica el resultado en \texttt{application/.../event/up}.
+
+\textit{Periodo de envío.} Se declaró un periodo de 21~s. Con SF9 (DR1), una subida de 22~B ocupa 205.8~ms de aire; con un ciclo de trabajo del 1~\%, el nodo debe callar 99 veces ese tiempo, de modo que el intervalo mínimo es $205.8~\mathrm{ms}/0.01 = 20.6~\mathrm{s}$, y 21~s lo cumple con un margen pequeño. SF10 (DR0) se descartó: en US915 admite 11~B de carga, y la primera subida tras la unión lleva los 9~B de la trama más las respuestas a los comandos MAC del servidor (la subida con FCnt~1 ocupó 25~B en lugar de 22), así que el servidor la rechazaría por longitud.
+
+\textit{Procedimiento de prueba.} Se comprobó la unión y el primer envío en el monitor serie del ESP32, la configuración y el tráfico en la web de la pasarela, y los eventos decodificados desde la Terminal del PC con \texttt{mosquitto\_sub -h 192.168.1.50 -v -t 'application/+/device/+/event/up'}, filtrados con un guion de Python para mostrar solo la hora, el contador, el factor de dispersión, la RSSI, la SNR y el objeto decodificado. Con POT~T1 al 20~\% se registraron envíos normales; después se subió POT~T1 al 40~\% y se observó en qué envío aparecía la alarma. Al final se pasó el autocorrector de la práctica de LoRaWAN con las pilas de Odoo y de la pasarela OPC UA en ejecución.
+
+\subsection{Supervisión en Node-RED (F4)}
+\label{sec:metf4}
+
+Node-RED 4.0.9 corre en el contenedor \texttt{tab-nodered} del banco (192.168.1.60). Desde su gestor de paletas se instaló \texttt{node-red-contrib-opcua} 0.2.355, basada en la biblioteca node-opcua; el Dashboard~2.0 (\texttt{@flowfuse/node-red-dashboard} 1.36.1) ya venía en la imagen del banco. Se deshabilitaron las tres pestañas que trae de fábrica: una de ellas, la solución de referencia de la práctica de LoRaWAN, publica por su cuenta \texttt{planta/lorawan/...}, de modo que duplicaría cada mensaje y aprobaría el autocorrector con un flujo ajeno. El trabajo se organizó en dos pestañas, «Supervisión» y «Gestión», según el nivel CIM de cada función (Fig.~\ref{fig:piramide}).
+
+\textit{Camino de control.} Cuatro nodos OpcUa-Item declaran el NodeId y el tipo de \texttt{Presion}, \texttt{Bomba}, \texttt{BombaMarcha} y \texttt{Alarma} (Tabla~\ref{tab:opcua}) y los entregan a un OpcUa-Client en modo suscripción, con intervalo de publicación de 500~ms, el mismo periodo con que la pasarela sondea el PLC. El endpoint es \texttt{opc.tcp://192.168.1.64:4841/banco/}, sin seguridad: dentro del contenedor, \texttt{localhost} es el propio Node-RED, y la pasarela se alcanza por su dirección en la red \texttt{tab\_lan}. Una función traduce cada NodeId a su tópico (Tabla~\ref{tab:topicos}) y un \texttt{mqtt out} lo publica en el broker con la marca \textit{retain}. La marca es necesaria porque la suscripción solo notifica cambios: con la presión estable no sale ningún mensaje, y un cliente que se conectara después no recibiría nada. Al contrato se añadió el tópico \texttt{marcha}, la realimentación de REL-A (Tabla~\ref{tab:desvios}).
+
+\textit{Camino de monitoreo.} Se reutilizaron sin cambios los tres nodos de la práctica de LoRaWAN: un \texttt{mqtt in} a \texttt{application/+/device/+/event/up} con salida de objeto JSON, su función, que emite cuatro mensajes en secuencia, y un \texttt{mqtt out} sin tópico fijo. Los tópicos no se renombraron, porque el autocorrector los busca tal cual.
+
+\begin{table}[!htbp]
+\caption{Espacio de nombres MQTT del proyecto (broker 192.168.1.50:1883)}
+\label{tab:topicos}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{>{\raggedright\arraybackslash}p{3.55cm}>{\raggedright\arraybackslash}p{4.45cm}}
+\hline
+\textbf{Tópico} & \textbf{Contenido} \\
+\hline
+\texttt{planta/bombeo/presion} & registro [0], cuentas 0--1023 (retain) \\
+\texttt{planta/bombeo/bomba} & orden, registro [4] (retain) \\
+\texttt{planta/bombeo/marcha} & marcha, registro [1]; añadido (retain) \\
+\texttt{planta/bombeo/alarma} & alarma enclavada, registro [5] (retain) \\
+\texttt{planta/lorawan/...} & temperatura, nivel, alarma y calidad (L10) \\
+\texttt{planta/erp/solicitud} & id, regla, equipo, prioridad, motivo y hora (QoS~1, retain) \\
+\hline
+\end{tabular}
+\end{table}
+
+\textit{Tablero.} Se construyó con Dashboard~2.0 una página, \texttt{/dashboard/planta}, con tres grupos: Bombeo, Tanque y ERP. El tablero no se cablea a los dos caminos: se suscribe al broker a \texttt{planta/bombeo/+}, \texttt{planta/lorawan/+} y \texttt{planta/erp/solicitud}, como un cliente más, de modo que muestra exactamente lo que vería cualquier otro consumidor. Cada grupo de proceso muestra la hora de llegada de su último mensaje, y el de Bombeo añade el estado de la sesión OPC UA, tomado con un nodo \texttt{status} del OpcUa-Client. La rejilla pasa de 3 a 6 columnas a partir de 576~px, de modo que los grupos se ponen lado a lado en un monitor y se apilan en un teléfono.
+
+\subsection{Gestión en Odoo (F5)}
+\label{sec:metf5}
+
+En la base \texttt{banco} de Odoo~17 se instaló el módulo Mantenimiento y se crearon los equipos B-101 Bomba de impulsión y TR-01 Tanque de reserva, que recibieron los identificadores 1 y 3: un registro de prueba ocupó el 2 y se borró, y PostgreSQL no reutiliza los valores de una secuencia. De las cuatro etapas de la interfaz en español, «Nueva solicitud», «En proceso», «Reparado» y «Desechar», las dos últimas son de cierre: tienen activo el campo \texttt{done}. Se usó la credencial de prueba que da la guía para este Odoo local \cite{guia}, que no se reproduce aquí; en producción se emplearía un usuario técnico con permisos mínimos y la clave fuera del flujo.
+
+La pestaña «Gestión» llama a la API externa con nodos \texttt{http request}: POST a \texttt{http://192.168.1.63:8069/jsonrpc}, con cuerpo JSON-RPC~2.0 (\texttt{method}~=~\texttt{call} y, en \texttt{params}, \texttt{service}, \texttt{method} y \texttt{args}) y respuesta analizada como objeto \cite{odoo_api}. Al arrancar, \texttt{common.login} devuelve el \texttt{uid}, que se guarda en el contexto del flujo, y un \texttt{search\_read} sobre \texttt{maintenance.equipment} obtiene el identificador de cada equipo a partir de su TAG, para no depender de la numeración de una base concreta. Antes de las reglas se creó una solicitud a mano con \texttt{execute\_kw} y el método \texttt{create}, con los campos \texttt{name}, \texttt{equipment\_id}, \texttt{maintenance\_type}~=~\texttt{'corrective'}, \texttt{priority} (una cadena de \texttt{'0'} a \texttt{'3'}) y \texttt{description}.
+
+\textit{Reglas.} R1 tiene su propia suscripción OPC UA a \texttt{Alarma} y \texttt{Presion}; como la suscripción solo avisa de los cambios, un temporizador de 10~s arranca cuando la alarma pasa a \texttt{true} y se cancela si vuelve a \texttt{false} antes, igual que un temporizador a la conexión (TON) de un PLC. R2 parte de un \texttt{mqtt in} al ascendente de ChirpStack y de un nodo \texttt{switch} que solo deja pasar \texttt{alarma\_temp} en \texttt{true}; ignora \texttt{alarma\_nivel}, siempre activa por el puente de A1. Las dos entran en la misma cadena (Anexo~E): \texttt{search\_count} sobre \texttt{maintenance.request} con el dominio \texttt{[[equipment\_id, =, id], [stage\_id.done, =, false]]}; si el resultado es mayor que cero no se crea nada, y si es cero se crea la solicitud con prioridad \texttt{'3'} (R1, B-101) o \texttt{'2'} (R2, TR-01) y un motivo que incluye el valor que la disparó. Como preguntar y crear son dos peticiones HTTP, un candado por equipo en el contexto del flujo descarta un segundo disparo mientras el primero no termina, para evitar una condición de carrera. Cuando no crea, el nodo «decidir y crear» deja un aviso con el equipo (\texttt{node.warn}), que el panel de depuración guarda con su fecha y hora: el estado bajo el nodo solo conserva el último, y así queda la traza de cada decisión. Cada solicitud creada se publica en \texttt{planta/erp/solicitud}, con QoS~1 y \textit{retain}, como un objeto JSON con su identificador, la regla, el equipo, la prioridad, el motivo y la hora, y el grupo ERP del tablero la muestra en cinco filas: solicitud y regla, equipo, prioridad, motivo y hora de creación.
+
+\textit{Procedimiento de prueba.} Se comprobó el login y la creación manual con un nodo \texttt{inject}, se observó la Regla R2 con la temperatura en alarma al desplegar las reglas y se revisó el Kanban de Mantenimiento. En el ensayo del Paso 30, con los dos equipos a la vez, cada alarma se provocó dos veces seguidas sin cerrar la solicitud y una tercera después de cerrarla en Odoo, arrastrándola a «Reparado». La de la bomba se provocó arrancándola con un 1 en el registro~[4] y llevando POT~T2 al 85~\%, y se retiró con POT~T2 al 60~\% y el rearme (0 en el registro~[5]); como el PLC anula la orden al disparar, la bomba se volvió a arrancar en cada ronda. La del tanque se provocó con POT~T1 al 40~\% y se retiró con POT~T1 al 20~\%. En cada ronda se revisaron el Kanban y el panel de depuración de Node-RED.
+
+\subsection{Prueba extremo a extremo (F6)}
+\label{sec:metf6}
+
+La prueba siguió los Pasos 31 a 35 de la guía \cite{guia} el 18-dic-2026, con las tres pilas y Node-RED en ejecución y sin solicitudes abiertas en Odoo: la 11 y la 12 del ensayo se pasaron a «Reparado» con la planta ya en normal. En el Paso 31 se movió POT~T2 y se leyó el valor nuevo en mbpoll, en UaExpert y en el tablero. En el Paso 32 se movió POT~T1 y se siguió un mismo ascendente, reconocible por su contador FCnt, en la pestaña \textit{Events} de ChirpStack, en \texttt{mosquitto\_sub} y en el tablero; después se movieron a la vez los dos potenciómetros, para comparar la hora a la que llega cada dato. En el Paso 33 se quitó en el 3D el cable Ethernet del ESP32 PLC del tablero~2, con UaExpert suscrito a las cinco variables, el tablero abierto y una ventana de PowerShell que mostraba cada 2--3~s el campo \texttt{plc} del estado de la pasarela (el vigilante); durante el corte se movieron POT~T2 y POT~T1, y luego se repuso el cable. En el Paso 34 se capturó la red LAN con «Abrir Wireshark en vivo» y el filtro \texttt{mbtcp \&\& ip.addr == 192.168.1.64 \&\& ip.addr == 192.168.1.20}. Al repositorio solo se exportaron los paquetes mostrados (\texttt{F6\_06\_modbus.pcapng}, 1300 paquetes entre la pasarela y el puerto 502 del PLC, sin la clave de Odoo), porque la captura completa de la LAN lleva también las llamadas JSON-RPC a Odoo, con la clave de prueba en claro. En el Paso 35 se pasó a limpio la pirámide (Fig.~\ref{fig:piramide}), comprobando la red de cada contenedor con \texttt{docker inspect} y la decisión de cada nivel en el código.
+
+\subsection{Predicciones}
+
+El autor anotó las dos predicciones de la actividad previa d.5 \cite{guia} el 18-dic-2026 a las 13:45: antes de empezar la F6, pero después de haber hecho la F5, de modo que la segunda no se escribió a ciegas. (a) Al cambiar a la vez la presión y la temperatura, anotó que llegaría primero la presión. El porqué lo dictó a las 14:25, ya después de la prueba del cambio simultáneo: «es por el periodo de envío de cada uno: el camino por cable (Modbus + OPC UA) se actualiza cada 0,5 s y el de radio (LoRaWAN) cada 21 s». (b) Sobre qué pasa en Odoo si la misma alarma se repite sin que nadie cierre la solicitud, escribió: «Simplemente se mantiene la alarma, no se repite.» Las dos se contrastan en las Secciones~\ref{sec:disc1} y~\ref{sec:disc3}.
+
+% =====================================================================
+\section{Resultados}
+
+\subsection{F0: entorno y despliegue}
+
+El portal mostró en verde sus tres indicadores (pasarela, equipos 4/4 y tablero 3D), y \texttt{docker ps} listó los siete contenedores de la Tabla~\ref{tab:contenedores} en ejecución, con los puertos publicados solo en 127.0.0.1 (Fig.~\ref{fig:f0}). Odoo respondió en \texttt{localhost:8069} con la base \texttt{banco}. La pasarela OPC UA arrancó con el modelo de fábrica, de dos variables, e informó \texttt{"plc": false} mientras el tablero~2 seguía sin cablear.
+
+\dosfigv[\linewidth]{F0_01_portal_indicadores}{F0_02_docker_ps_contenedores}{F0 (15-dic-2026). (a) Indicadores del portal en verde (pasarela, equipos 4/4 y tablero 3D) y escena 3D con los dos tableros, 2:55. (b) \texttt{docker ps}: los siete contenedores de las pilas l10, l11 y l13 en ejecución, 3:02. Recortes de capturas de pantalla completas y fechadas, disponibles en el repositorio (carpeta Evidencias).}{fig:f0}
+
+\subsection{F1: el PLC de bombeo por Modbus TCP}
+
+La Fig.~\ref{fig:f1cableado} muestra el tablero~2 cableado. El programa compiló y, al arrancar, el monitor serie mostró la MAC \texttt{de:ad:be:ef:00:20}, la IP fija 192.168.1.20 y el servidor Modbus TCP en escucha (Fig.~\ref{fig:f1arranque}). Con POT~T2 al 43~\%, el PLC leyó 439 cuentas (4.3~bar), lo que coincide con $0.43 \times 1023 \approx 439$. Con el cable Ethernet del ESP32 en el switch, el estado interno de la pasarela OPC UA pasó a \texttt{"plc": true}: el camino de red entre la pasarela y la dirección .20 quedó comprobado.
+
+\simfig[\linewidth]{F1_01_tablero2_cableado}{F1: tablero~2 cableado en el 3D: Ethernet del ESP32 PLC y del PC al switch, USB de programación y potenciómetro en I0.7; a la derecha, POT~T2 al 43~\% y la hora (15-dic-2026, 3:38). Recortes de capturas de pantalla completas y fechadas, disponibles en el repositorio (carpeta Evidencias).}{fig:f1cableado}
+
+\simfig[\linewidth]{F1_02_monitor_arranque}{F1: arranque del PLC de bombeo en el monitor serie, hasta la primera línea de estado: MAC, IP fija y servidor Modbus TCP en 192.168.1.20 (15-dic-2026, 3:52). Recortes de capturas de pantalla completas y fechadas, disponibles en el repositorio (carpeta Evidencias).}{fig:f1arranque}
+
+En todas las lecturas, mbpoll devolvió los diez registros sin excepción, y los registros [2], [3] y [6]--[9] se mantuvieron en 0. El escalado \eqref{eq:escala} se comprobó con la cuenta del ADC que informa el banco: al 60~\%, $A = 2457$ y $N = \lfloor 1023 \cdot 2457/4095 \rfloor = 613$, el mismo valor del registro~[0]. La Tabla~\ref{tab:proteccion} y la Fig.~\ref{fig:serie} recogen la prueba de la protección, hecha en un solo recorrido entre las 0:25 y las 0:29 del 16-dic-2026.
+
+\begin{table}[!htbp]
+\caption{Prueba de la protección por sobrepresión (F1)}
+\label{tab:proteccion}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabular}{lcccccl}
+\hline
+\textbf{Prueba} & \textbf{POT} & \textbf{[0]} & \textbf{bar} & \textbf{[4]} & \textbf{[5]} & \textbf{Resultado} \\
+\hline
+Reposo & 50~\% & 511 & 5.0 & 0 & 0 & sin alarma \\
+Sobrepresión & 85~\% & 869 & 8.5 & 0 & 1 & dispara ($\geq$ 818) \\
+Rearme & 75~\% & 767 & 7.5 & 0 & 1 & rechazado ($\geq$ 716) \\
+Rearme & 60~\% & 613 & 6.0 & 0 & 0 & aceptado ($<$ 716) \\
+\hline
+\end{tabular}
+\end{table}
+
+\begin{figure}[!htbp]
+\centering
+\img{\linewidth}{F1_03_panel_reposo}\\{\scriptsize (a) Reposo, POT~T2 al 50~\%.}\\[3pt]
+\img{\linewidth}{F1_04_panel_sobrepresion}\\{\scriptsize (b) Sobrepresión: bomba en marcha y POT~T2 al 85~\%.}\\[3pt]
+\img{\linewidth}{F1_05_panel_rearme_rechazado}\\{\scriptsize (c) Rearme rechazado: POT~T2 al 75~\%.}\\[3pt]
+\img{\linewidth}{F1_06_panel_rearme_aceptado}\\{\scriptsize (d) Rearme aceptado: POT~T2 al 60~\%.}
+\caption{Prueba de la protección. Cada panel reúne cuatro líneas del monitor serie, con la línea clave recuadrada; los registros [0]--[5] leídos con mbpoll; el foco de REL-B; el valor de POT~T2, y la hora. Recortes de capturas de pantalla completas y fechadas, disponibles en el repositorio (carpeta Evidencias). (a) 511 cuentas, sin alarma y foco apagado. (b) Con la bomba en marcha a 511 cuentas, la presión sube a 869: el PLC para la bomba ([4]~=~0), enclava la alarma ([5]~=~1) y el foco se enciende. (c) A 767 cuentas, escribir 0 en [5] no rearma, porque 767 $\geq$ 716. (d) A 613 cuentas la alarma sigue en 1 hasta escribir 0 en [5]; el rearme se acepta, el foco se apaga y la bomba no arranca sola.}
+\label{fig:serie}
+\end{figure}
+
+En el monitor serie no aparece ninguna línea con la bomba en marcha por encima del umbral: la última con \texttt{marcha=1} (511 cuentas) va seguida directamente del mensaje de sobrepresión a 869 cuentas, y desde ese momento \texttt{alarma=1} (Fig.~\ref{fig:serie}b). Entre la orden de marcha y el disparo nadie escribió en el PLC; mbpoll solo leyó el mapa después: la decisión de parar la bomba la tomó el PLC.
+
+\subsection{F2: de Modbus TCP a OPC UA, y UaExpert}
+
+UaExpert mostró bajo Root $\rightarrow$ Objects el objeto \texttt{Bombeo} con sus cinco variables (Fig.~\ref{fig:f2arbol}). Los atributos de \texttt{Presion} cumplen el contrato de la Tabla~\ref{tab:opcua}: NodeId \texttt{ns=2;s=Bombeo.Presion}, con índice de espacio de nombres~2 e identificador de tipo String; clase Variable; tipo UInt16; acceso \textit{CurrentRead} también para el usuario, y valor 665 con código de estado Good (0x00000000).
+
+\simfig[\linewidth]{F2_02_arbol_atributos_presion}{F2: en UaExpert, el objeto Bombeo con sus cinco variables y, a la derecha, los atributos de Presion: NodeId \texttt{ns=2;s=Bombeo.Presion}, clase Variable, valor 665 en Good, tipo UInt16 y acceso CurrentRead (16-dic-2026, 1:07). Recortes de capturas de pantalla completas y fechadas, disponibles en el repositorio (carpeta Evidencias).}{fig:f2arbol}
+
+\begin{figure*}[!t]
+\centering
+\begin{minipage}[t]{0.49\textwidth}\centering\img{\linewidth}{F2_03_panel_lectura_good}\\{\scriptsize (a) Lectura: las cinco variables en Good; Presion = 685 en OPC UA y en el PLC.}\end{minipage}\hfill
+\begin{minipage}[t]{0.49\textwidth}\centering\img{\linewidth}{F2_04_panel_escritura_rechazada}\\{\scriptsize (b) Escritura rechazada: con Remote en false, Bomba vuelve a false; 0 escrituras y 5 rechazadas.}\end{minipage}\\[5pt]
+\begin{minipage}[t]{0.49\textwidth}\centering\img{\linewidth}{F2_05_panel_escritura_aceptada}\\{\scriptsize (c) Escritura aceptada: con Remote en true, Bomba y BombaMarcha en true; el PLC marca orden=1 y marcha=1.}\end{minipage}\hfill
+\begin{minipage}[t]{0.49\textwidth}\centering\img{\linewidth}{F2_06_panel_estado_seguro}\\{\scriptsize (d) Estado seguro: Bomba, BombaMarcha y Remote en false; 2 escrituras y 5 rechazadas.}\end{minipage}
+\caption{F2: la pasarela OPC UA en cuatro momentos (16-dic-2026, 1:10 a 1:26). Cada panel reúne la vista Data Access de UaExpert, sin la columna Source Timestamp; debajo, el otro eslabón: dos líneas del monitor serie del PLC en (a) y (c), y el estado de la pasarela (\texttt{/api/estado}) en (b), con la línea partida en dos, y en (d), formateado con json.tool; y la hora, con POT~T2 cuando la captura lo incluye. Recortes de capturas de pantalla completas y fechadas, disponibles en el repositorio (carpeta Evidencias).}
+\label{fig:f2estados}
+\end{figure*}
+
+Con las cinco variables suscritas, todas en Good, POT~T2 se llevó al 67~\%: \texttt{Presion} pasó a 685 y, a la misma hora, el monitor serie del PLC mostró \texttt{P=685}, de acuerdo con $0.67 \times 1023 \approx 685$ (Fig.~\ref{fig:f2estados}a). Es el mismo dato en dos eslabones, sin cambio en la traducción de Modbus a OPC UA.
+
+Con \texttt{Remote} en \texttt{false} se intentó escribir en \texttt{Bomba} y \texttt{Alarma} cinco veces. El registro de UaExpert puede dar la escritura por correcta, porque el servidor recibió el mensaje; lo que prueba el resultado es el valor, que volvió a \texttt{false} cada vez, y el contador de la pasarela: 0 escrituras y 5 rechazadas, con el PLC conectado (Fig.~\ref{fig:f2estados}b y Tabla~\ref{tab:estadopasarela}). Con \texttt{Remote} en \texttt{true}, la escritura de \texttt{true} en \texttt{Bomba} llegó al PLC: \texttt{BombaMarcha} pasó a \texttt{true} y el monitor serie mostró \texttt{orden=1 marcha=1} (Fig.~\ref{fig:f2estados}c). Al final, con \texttt{Bomba}, \texttt{BombaMarcha} y \texttt{Remote} en \texttt{false} y las cinco variables en Good, la pasarela contaba 2 escrituras, la marcha y el paro, y las mismas 5 rechazadas, y listaba los cinco nodos del objeto con su NodeId y su tipo (Fig.~\ref{fig:f2estados}d).
+
+\begin{table}[!htbp]
+\caption{Estado de la pasarela OPC UA (\texttt{/api/estado}) en la F2}
+\label{tab:estadopasarela}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lcc}
+\hline
+\textbf{Campo} & \textbf{1:17, Remote en false} & \textbf{1:26, estado seguro} \\
+\hline
+\texttt{plc} & true & true \\
+\texttt{sesiones\_max} & 2 & 2 \\
+\texttt{suscripciones\_max} & 3 & 3 \\
+\texttt{escrituras} & 0 & 2 \\
+\texttt{rechazadas} & 5 & 5 \\
+\hline
+\end{tabular}
+\end{table}
+
+\subsection{F3: telemetría del tanque por LoRaWAN}
+
+Con POT~T1 al 20~\%, el monitor del Controllino mostró \texttt{A0=202 A1=1023 estado=10}: el nivel saturado activa el bit de alarma de nivel y la temperatura queda en rango (Fig.~\ref{fig:f3nodo}a). El ESP32 PLC completó la unión OTAA y armó su primera trama, \texttt{14 00 C5 03 E8 6B 23 64 1E}, con 19.7~°C, 100.0~\% y las alarmas A\_T~=~0 y A\_N~=~1 (Fig.~\ref{fig:f3nodo}b y Tabla~\ref{tab:trama}).
+
+\begin{figure}[!htbp]
+\centering
+\img{\linewidth}{F3_01_controllino_monitor}\\{\scriptsize (a) Monitor del Controllino, POT~T1 al 20~\%.}\\[4pt]
+\img{\linewidth}{F3_02_nodo_union_monitor}\\{\scriptsize (b) Monitor del ESP32 PLC: unión, lecturas, trama y envíos.}
+\caption{F3: el nodo del tanque (16-dic-2026). (a) Esclavo RTU con A0, A1 y el estado, 23:23. (b) Nodo LoRaWAN: unión OTAA, lectura del esclavo, trama de 9~B en hexadecimal y los dos primeros envíos, 23:25. Recortes de capturas de pantalla completas y fechadas, disponibles en el repositorio (carpeta Evidencias).}
+\label{fig:f3nodo}
+\end{figure}
+
+La web de la pasarela registra la secuencia completa (Fig.~\ref{fig:f3pasarela}). La unión se pidió a las 04:24:55~UTC (23:24:55 local) por el canal~11, a 904.5~MHz con DR0 (SF10, 370.7~ms de aire), y el JoinAccept salió unos 5~s después en 925.1~MHz con SF10BW500: en US915 la bajada usa el canal de subida módulo 8, $11 \bmod 8 = 3$, es decir, $923.3 + 3 \times 0.6 = 925.1$~MHz, y la velocidad DR10, que corresponde a DR0 en la ventana RX1. El servidor asignó la dirección DevAddr \texttt{0192B714}. Desde entonces las subidas salen con SF9 (205.8~ms) y saltan entre los canales 8--15, y la bajada de datos que siguió a la primera subida llegó 1~s después, en RX1 y con SF9BW500. La pasarela contó 41 tramas recibidas, 41 con CRC correcto y 41 reenviadas, y 5 de 5 bajadas emitidas, con RSSI entre $-17$ y $-29$~dBm y SNR de 9 a 10~dB (Tabla~\ref{tab:radio}).
+
+\begin{figure*}[!t]
+\centering
+\img{0.86\textwidth}{F3_03_pasarela_lorawan}
+\caption{F3: web de la pasarela LoRaWAN HT-M7603 (16-dic-2026, 23:30; la web muestra la hora UTC). Arriba, la unión OTAA (JoinRequest y JoinAccept) y las primeras subidas, sin la columna de estado; abajo, el estado del enlace y los contadores, y la configuración del concentrador: FSB~2 y servidor 192.168.1.80:1700. Recortes de capturas de pantalla completas y fechadas, disponibles en el repositorio (carpeta Evidencias).}
+\label{fig:f3pasarela}
+\end{figure*}
+
+\begin{table}[!htbp]
+\caption{Parámetros de radio y de red medidos en la F3}
+\label{tab:radio}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{>{\raggedright\arraybackslash}p{3.0cm}>{\raggedright\arraybackslash}p{4.9cm}}
+\hline
+\textbf{Parámetro} & \textbf{Valor} \\
+\hline
+Unión OTAA & 04:24:55 UTC, canal 11 (904.5~MHz), DR0 (SF10), 370.7~ms \\
+JoinAccept & 925.1~MHz, SF10BW500, unos 5~s después \\
+DevAddr & \texttt{0192B714} \\
+Subidas de datos & SF9BW125 (DR1), 22~B, 205.8~ms \\
+Periodo declarado & 21~s ($\geq$ 20.6~s con 1~\% de ciclo) \\
+Recibidas / CRC ok / reenviadas & 41 / 41 / 41 \\
+Bajadas pedidas / emitidas & 5 / 5 \\
+RSSI y SNR (calculados) & $-17$ a $-29$~dBm; 9 a 10~dB \\
+\hline
+\end{tabular}
+\end{table}
+
+En el broker, los envíos normales (FCnt 38 a 40) llegaron con 19.7~°C, \texttt{alarma\_temp} en \texttt{false} y \texttt{alarma\_nivel} en \texttt{true}, con SF9 y unos 21~s entre uno y otro (Fig.~\ref{fig:f3mqtt}a). Al subir POT~T1 al 40~\%, el envío FCnt~41 todavía llevó 19.7~°C y la alarma en \texttt{false}, porque ya estaba programado; desde FCnt~42 (04:39:45~UTC) la temperatura pasó a 39.1~°C y \texttt{alarma\_temp} a \texttt{true} (Fig.~\ref{fig:f3mqtt}b). Es el comportamiento de un nodo de clase~A: el cambio no se avisa cuando ocurre, sino en el envío siguiente, hasta un periodo después.
+
+\begin{figure}[!htbp]
+\centering
+\img{\linewidth}{F3_04_mqtt_normal}\\{\scriptsize (a) Envío normal, FCnt~40, POT~T1 al 20~\%.}\\[4pt]
+\img{\linewidth}{F3_05_mqtt_alarma}\\{\scriptsize (b) Primer envío tras subir POT~T1 al 40~\%, FCnt~42.}
+\caption{F3: eventos del nodo en el broker MQTT, leídos con \texttt{mosquitto\_sub} y filtrados para mostrar la hora UTC, el contador, SF, RSSI, SNR y el objeto que decodifica ChirpStack (16-dic-2026). (a) 23:39. (b) 23:41. Recortes de capturas de pantalla completas y fechadas, disponibles en el repositorio (carpeta Evidencias).}
+\label{fig:f3mqtt}
+\end{figure}
+
+La configuración de ChirpStack de la práctica de LoRaWAN se conservó: el dispositivo \texttt{diego-caceres} sigue en la aplicación \texttt{banco-l10}, y su pestaña \textit{LoRaWAN frames} (captura F3\_07 del repositorio, 23:52) lista las subidas cada 21~s exactos, de 23:49:33 a 23:52:21. El detalle de esta última desglosa la trama: MHDR UnconfirmedDataUp de LoRaWAN R1; MIC de 4~B; FHDR con DevAddr \texttt{0192b714}, FCnt~78 y sin opciones MAC; FPort~1, y la carga de 9~B, que ChirpStack muestra ya descifrada, \texttt{1c 0187 03e8 6b236a85}: versión~1 con las dos alarmas activas, 39.1~°C y 100.0~\%. Se recibió con CRC correcto, RSSI $-18$~dBm y SNR 9.5~dB, a 904.1~MHz con SF9, 125~kHz y CR~4/5. Tres capturas complementarias del 18-dic, de 01:46 a 01:49, completan la evidencia de ChirpStack que pide la guía (entregable~6) \cite{guia}: en \textit{Gateways}, \texttt{pasarela-banco} en línea, vista por última vez a las 01:47:55 y con la región \texttt{us915\_1} (F3\_09); en \textit{Events}, un ascendente con FCnt~2101 y DR1 cuyo objeto decodificado da 19.7~°C, nivel 100~\%, \texttt{alarma\_temp} en \texttt{false} y \texttt{alarma\_nivel} en \texttt{true}, por el puente de A1 (F3\_08), y, en el perfil \texttt{us915-fsb2-banco}, el decodificador del Anexo~D cargado como \textit{JavaScript functions} (F3\_10). La unión está en la Fig.~\ref{fig:f3pasarela} y el 7 de 7 del autocorrector, en la F4.
+
+El autocorrector de la práctica de LoRaWAN dio 6 de 7 pasos (Fig.~\ref{fig:f3auto}): la seguridad del montaje, la Parte~I (ChirpStack, \textit{backhaul} y unión en la sub-banda~2) y la Parte~III (trama de 9~B con el dato real, decodificada) en verde. Solo falla la Parte~V, porque Node-RED todavía no publica \texttt{planta/lorawan/temperatura}; se cierra en la F4. Este resultado se obtuvo con \texttt{l11-odoo}, \texttt{l11-odoo-db} y \texttt{l13-opcua} en ejecución, comprobado con \texttt{docker ps} a la misma hora: las pilas de Odoo y de la pasarela OPC UA no interfieren con la de LoRaWAN, algo que la guía dejaba sin comprobar \cite{guia}.
+
+\simfig[0.85\linewidth]{F3_06_autocorrector_6de7}{F3: autocorrector de la práctica de LoRaWAN, 6 de 7 pasos, con las pilas l10, l11 y l13 en ejecución (16-dic-2026, 23:43). Falta la Parte~V, que depende de Node-RED (F4). Recortes de capturas de pantalla completas y fechadas, disponibles en el repositorio (carpeta Evidencias).}{fig:f3auto}
+
+\subsection{F4: los dos caminos en un tablero de Node-RED}
+
+La paleta OPC UA se instaló sin errores desde el gestor de paletas: npm añadió 335 paquetes en unos 3~min. La guía advertía que su compatibilidad con el Node-RED del banco no estaba comprobada y ofrecía leer el PLC por Modbus como alternativa penalizada \cite{guia}; no hizo falta. El OpcUa-Client quedó suscrito, en estado \textit{keepalive}, y en la barra de depuración \texttt{planta/bombeo/presion} pasó de 675 a 685 cuentas al mover POT~T2, mientras llegaban los cuatro tópicos del tanque: 39.1~°C, 100~\%, alarma~1 y la calidad del enlace (capturas F4\_02 y F4\_05 del repositorio).
+
+\begin{figure}[!htbp]
+\centering
+\img{\linewidth}{F4_03_tablero_unico}
+\caption{F4: tablero único en \texttt{localhost:1890/dashboard/planta} (17-dic-2026, 0:53). Grupos Bombeo y Tanque, con la hora del último dato de cada camino y el estado de la sesión OPC UA; debajo, el grupo ERP, aún vacío, y los potenciómetros POT~T1 = 32~\% y POT~T2 = 56~\% del portal. Recorte de la captura completa y fechada F4\_03 (carpeta Evidencias del repositorio), que incluye además el 3D y el monitor del nodo.}
+\label{fig:f4tablero}
+\end{figure}
+
+La Fig.~\ref{fig:f4tablero} muestra el tablero a las 0:53. Con POT~T2 al 56~\%, el grupo Bombeo marcó 5.59~bar, es decir, 572 cuentas ($0.56 \times 1023 \approx 573$), con la bomba parada, sin alarma y la sesión OPC UA conectada; su último dato llegó a las 00:53:27. Con POT~T1 al 32~\%, el grupo Tanque marcó 31.4~°C, por encima de 30~°C y por tanto con la alarma activa, nivel 100~\%, RSSI $-26$~dBm y SNR 9.8~dB; su último dato llegó a las 00:53:40. La temperatura queda cerca de un 2~\% por debajo de la posición del potenciómetro, por la carga de la entrada sobre su divisor y el truncamiento a décimas; no se corrigió, porque la guía pide el nodo de la práctica tal cual.
+
+Las dos horas no significan lo mismo. La del tanque se renueva con cada ascendente, cada 21~s, aunque el valor no cambie. La del bombeo es la del último \textit{cambio}: con la presión quieta, la suscripción no envía nada, y la hora se queda fija aunque la sesión esté viva. Por eso el grupo Bombeo muestra aparte el estado de la sesión OPC UA, que distingue un valor estable de una sesión caída; la F6 mostró que no basta cuando lo que se pierde es el enlace entre la pasarela y el PLC.
+
+El autocorrector de la práctica de LoRaWAN dio 7 de 7 pasos a las 0:54, con la Parte~V en verde: Node-RED publicó \texttt{planta/lorawan/temperatura} en el broker del laboratorio (Fig.~\ref{fig:f4auto}). Con las pestañas de fábrica deshabilitadas, ese mensaje solo pudo salir del flujo propio; y se obtuvo con Odoo y la pasarela OPC UA encendidas y Node-RED suscrito a la pasarela. La pestaña «Supervisión» se exportó sin credenciales (Anexo~E).
+
+\simfig[0.75\linewidth]{F4_04_autocorrector_7de7}{F4: autocorrector de la práctica de LoRaWAN, 7 de 7 pasos, con las pilas l10, l11 y l13 y Node-RED en ejecución (17-dic-2026, 0:54). Recorte del panel de comprobaciones de la captura completa y fechada F4\_04 (carpeta Evidencias del repositorio).}{fig:f4auto}
+
+\subsection{F5: solicitudes en Odoo sin duplicados}
+
+Los equipos B-101 y TR-01 quedaron registrados en Mantenimiento con los identificadores 1 y 3 (captura F5\_01 del repositorio). El login por JSON-RPC devolvió \texttt{uid}~=~2, el usuario \texttt{admin}, y la creación manual dio la solicitud con identificador~1 a la 01:18: «Prueba manual desde Node-RED», sobre B-101, correctiva, con prioridad \texttt{'1'} y en la etapa «Nueva solicitud» (Fig.~\ref{fig:f5manual}). La guía dejaba sin comprobar que esta llamada funcionara desde el Node-RED del banco \cite{guia}: funciona sin cambios. Dos observaciones de esta prueba. El Kanban de Odoo no se actualiza solo con los registros creados por la API; hay que recargar la vista. Y cada pulsación del \texttt{inject} creó otra solicitud idéntica, hasta cuatro (identificadores 1 a 4): es exactamente lo que haría una alarma prolongada sin antirrepetición. Las cuatro se cerraron en «Reparado» antes de seguir.
+
+\begin{figure*}[!t]
+\centering
+\img{0.98\textwidth}{F5_02_prueba_manual}
+\caption{F5: prueba manual de la API (17-dic-2026, 1:29). Izquierda: Kanban de Mantenimiento con dos solicitudes «Prueba manual desde Node-RED» idénticas en «Nueva solicitud», la hora y, ampliados, los estados de los nodos de la derecha. Derecha: pestaña «Gestión» de Node-RED, con el login (\texttt{common.login}, «uid = 2») y la creación (\texttt{execute\_kw}, «solicitud id 4»). Recorte de la captura completa y fechada F5\_02 (carpeta Evidencias del repositorio).}
+\label{fig:f5manual}
+\end{figure*}
+
+Al arrancar las reglas, el \texttt{search\_read} por TAG devolvió B-101~=~1 y TR-01~=~3. La temperatura seguía en alarma, y la Regla~R2 creó sola, a la 01:33, la solicitud con identificador~5: «Temperatura fuera de rango en TR-01: 31.4~°C», con prioridad \texttt{'2'} y en «Nueva solicitud». Los ascendentes siguientes, cada 21~s y todos con \texttt{alarma\_temp} en \texttt{true}, no crearon ninguna otra hasta la revisión de la 01:39: la consulta \texttt{search\_count} encontró la solicitud abierta y la creación se omitió.
+
+\textit{Ensayo del Paso 30.} Se hizo el 18-dic-2026 con los dos equipos a la vez, a partir de un Kanban sin solicitudes abiertas: las cinco anteriores, de la 1 a la 5, estaban en «Reparado» (captura F5\_03, 23:47 del 17-dic). La Tabla~\ref{tab:ensayo} resume las tres rondas. En la primera, R1 creó la solicitud~6, «Sobrepresión en B-101: alarma 10 s seguidos (8.49 bar)», con prioridad \texttt{'3'}, y R2 la~7, «Temperatura fuera de rango en TR-01: 39.1~°C», con prioridad \texttt{'2'} (captura F5\_04). En la segunda, con esas dos abiertas, las dos reglas volvieron a dispararse y no se creó ninguna solicitud: el panel de depuración registró un rechazo por disparo, uno de B-101 y dos de TR-01, uno por ascendente, y el Kanban siguió con dos solicitudes en «Nueva solicitud» (Fig.~\ref{fig:f5ensayo}a). Tras cerrar las solicitudes en Odoo, pasándolas a «Reparado», la tercera alarma creó la~11 sobre B-101 y la~12 sobre TR-01, y los ascendentes siguientes del tanque volvieron a rechazarse (captura F5\_06). Al cerrar la solicitud del tanque con la temperatura todavía alta, R2 ---que actúa por nivel--- abrió otra en el siguiente ascendente; antes de la ronda 3 se eliminaron a mano tres solicitudes del ensayo, por lo que la numeración salta a la 11 y en «Reparado» queda la 8 en lugar de la 7. En ningún momento hubo dos solicitudes abiertas sobre el mismo equipo: en los dos, la primera alarma creó una solicitud, la segunda ninguna y la tercera, tras el cierre, otra.
+
+\begin{table}[!htbp]
+\caption{Ensayo del Paso 30 (18-dic-2026): solicitudes creadas y rechazos registrados en cada ronda}
+\label{tab:ensayo}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabular}{c>{\raggedright\arraybackslash}p{1.45cm}>{\raggedright\arraybackslash}p{2.3cm}>{\raggedright\arraybackslash}p{1.75cm}>{\raggedright\arraybackslash}p{1.35cm}}
+\hline
+\textbf{Ronda} & \textbf{Alarma} & \textbf{Creadas: id, equipo, prioridad, hora} & \textbf{Rechazos (hora)} & \textbf{Evidencia} \\
+\hline
+-- & antes del ensayo & ninguna abierta; de la 1 a la 5 en «Reparado» & -- & F5\_03 \\
+1 & primera de cada equipo & 6: B-101, \texttt{'3'}, 00:04:27; 7: TR-01, \texttt{'2'}, 00:07:14 & -- & F5\_04 \\
+2 & segunda, sin cerrar & ninguna & B-101: 00:30:31; TR-01: 00:31:03 y 00:31:25 & F5\_05, Fig.~\ref{fig:f5ensayo}a \\
+3 & tercera, tras el cierre & 11: B-101, \texttt{'3'}, 00:41:30; 12: TR-01, \texttt{'2'}, 00:41:55 & TR-01: 00:42:16 y 00:42:37 & F5\_06, F5\_07, F5\_09 (Fig.~\ref{fig:f5ensayo}b) \\
+\hline
+\end{tabular}
+\end{table}
+
+\begin{figure*}[!t]
+\centering
+\begin{minipage}[b]{0.695\textwidth}\centering\img{\linewidth}{F5_05_ronda2_avisos}\\{\scriptsize (a) Ronda 2: las dos solicitudes siguen abiertas y cada disparo queda registrado como rechazo.}\end{minipage}\hfill
+\begin{minipage}[b]{0.273\textwidth}\centering\img{\linewidth}{F5_09_grupo_erp}\\{\scriptsize (b) Grupo ERP del tablero.}\end{minipage}
+\caption{F5: ensayo del Paso 30 (18-dic-2026). (a) Ronda 2, 0:31. Izquierda: columna «Nueva solicitud» del Kanban con las solicitudes de la ronda 1, la 7 (TR-01, dos estrellas) y la 6 (B-101, tres estrellas). Derecha: avisos del nodo «decidir y crear» en el panel de depuración de Node-RED; la segunda alarma de cada equipo no creó otra solicitud. (b) Grupo ERP del tablero, 1:12: la última solicitud publicada en \texttt{planta/erp/solicitud}, la 12, que R2 creó en la ronda 3. Recortes de las capturas completas y fechadas F5\_05 y F5\_09 (carpeta Evidencias del repositorio).}
+\label{fig:f5ensayo}
+\end{figure*}
+
+La ficha de la solicitud~11 (captura F5\_07) reúne lo que envió la regla: equipo B-101 Bomba de impulsión, tipo Correctivo, prioridad de tres estrellas, etapa «Nueva solicitud» y, en Notas, «Regla R1. Bombeo.Alarma (OPC UA) en true durante 10 s; presión 8.49 bar (869 cuentas). Umbral de alarma 818 cuentas (8,0 bar).» Es el mismo valor que en la F1, porque POT~T2 estaba en el mismo 85~\%. Cada solicitud creada llegó además al tablero por \texttt{planta/erp/solicitud}: a la 01:12, el grupo ERP mostraba la última del ensayo, la \#12 de la regla R2, sobre TR-01 · Tanque de reserva, con prioridad ★★☆~(2), su motivo y la hora de creación, 00:41:55 (Fig.~\ref{fig:f5ensayo}b). La pestaña «Gestión» completa, con los Pasos 26 a 29, está en la captura F5\_08, y las dos pestañas se exportaron sin credenciales (Anexo~E).
+
+\subsection{F6: prueba extremo a extremo}
+
+\begin{figure*}[!t]
+\centering
+\begin{minipage}[t]{0.53\textwidth}\vspace{0pt}\centering\img{\linewidth}{F6_01_recorrido_bomba}\\{\scriptsize (a) Bomba (Paso 31): POT~T2 al 45~\%, 13:53.}\end{minipage}\hfill
+\begin{minipage}[t]{0.45\textwidth}\vspace{0pt}\centering\img{\linewidth}{F6_02_recorrido_tanque}\\{\scriptsize (b) Tanque (Paso 32): POT~T1 al 25~\%, 14:03.}\end{minipage}
+\caption{F6: recorrido del dato de cada camino (18-dic-2026). (a) UaExpert con \texttt{Presion} = 460 en Good; el grupo Bombeo del tablero, con 4.5~bar, y los registros [0]--[9] que lee mbpoll en 192.168.1.20, con [0]~=~460. (b) El ascendente con FCnt~4207 en ChirpStack (\textit{Events}, objeto decodificado con 24.6~°C) y en \texttt{mosquitto\_sub} (19:03:38~UTC), y el grupo Tanque, con 24.6~°C y último dato 14:03:38. Recortes de las capturas completas y fechadas F6\_01 y F6\_02 (carpeta Evidencias del repositorio).}
+\label{fig:f6recorridos}
+\end{figure*}
+
+\textit{Recorridos.} La Fig.~\ref{fig:f6recorridos} sigue el dato de cada camino por todos sus eslabones, y la Tabla~\ref{tab:pv8} lo resume. Con POT~T2 al 45~\%, mbpoll leyó 460 cuentas en el registro~[0] y 0 en los demás; UaExpert mostró \texttt{Presion} = 460 en Good, y el tablero, 4.5~bar ($10 \cdot 460/1023 = 4.50$), con la bomba parada y sin alarma. Con POT~T1 al 25~\%, el ascendente de las 14:03:38 (FCnt~4207, SF9) apareció en ChirpStack con su objeto decodificado: 24.6~°C, nivel 100, \texttt{alarma\_temp} en \texttt{false} y \texttt{alarma\_nivel} en \texttt{true}. \texttt{mosquitto\_sub} recibió la misma trama, con el mismo contador y la hora 19:03:38~UTC, y el tablero mostró 24.6~°C con último dato a las 14:03:38. En los dos caminos, el valor llegó igual a todos los eslabones.
+
+\simfig[\linewidth]{F6_03_cambio_simultaneo}{F6: cambio simultáneo de los dos potenciómetros (18-dic-2026, 14:09). Arriba, la presión (5.49~bar, 14:09:07) y la temperatura (27.5~°C, 14:09:15) en el tablero. Debajo, el monitor del nodo: el ascendente anterior (24.6~°C, TS de las 14:08:53) y el siguiente (27.5~°C, 14:09:14); cada «Modbus error 0xE4» es una lectura RTU que agotó su tiempo y se repite. Abajo, POT~T1 al 28~\%, POT~T2 al 55~\% y la hora. Recorte de la captura completa y fechada F6\_03 (carpeta Evidencias del repositorio).}{fig:f6simul}
+
+\textit{Cambio simultáneo.} Hacia las 14:09:06 se llevaron a la vez POT~T1 al 28~\% y POT~T2 al 55~\% (Fig.~\ref{fig:f6simul}). La presión llegó al tablero a las 14:09:07, con 5.49~bar (562 cuentas); la pasarela la había fechado a las 14:09:06.876, como muestra después UaExpert (Fig.~\ref{fig:f6fallo}a). La temperatura llegó a las 14:09:15, con 27.5~°C: el ascendente anterior, empaquetado a las 14:08:53, antes del cambio, llevó 24.6~°C, y el siguiente, a las 14:09:14, ya 27.5~°C. La presión llegó primero, unos 8~s antes.
+
+\begin{figure*}[!t]
+\centering
+\begin{minipage}[t]{0.49\textwidth}\centering\img{\linewidth}{F6_04_panel_cable_quitado}\\{\scriptsize (a) Cable quitado, 14:21: dato viejo en Good y sesión «CONECTADO».}\end{minipage}\hfill
+\begin{minipage}[t]{0.49\textwidth}\centering\img{\linewidth}{F6_05_panel_cable_repuesto}\\{\scriptsize (b) Cable repuesto, 14:22: todo se recupera solo.}\end{minipage}\\[5pt]
+\begin{minipage}[t]{0.49\textwidth}\centering\img{\linewidth}{F6_04b_panel_indicador_sin_com}\\{\scriptsize (c) Con el indicador, cable quitado, 14:51: «⚠ SIN COMUNICACIÓN».}\end{minipage}\hfill
+\begin{minipage}[t]{0.49\textwidth}\centering\img{\linewidth}{F6_05b_panel_indicador_en_linea}\\{\scriptsize (d) Con el indicador, cable repuesto, 14:52: «EN LÍNEA».}\end{minipage}
+\caption{F6: fallo provocado al quitar en el 3D el cable Ethernet del ESP32 PLC del tablero~2 (Paso 33, 18-dic-2026). Cada panel reúne la fila de \texttt{Presion} en UaExpert (marcas de tiempo y código de estado), POT~T1 y POT~T2, seis líneas del vigilante del campo \texttt{plc} de la pasarela con la hora, y los grupos ERP y Bombeo del tablero. (a) \texttt{plc} en \texttt{false}, pero UaExpert sigue con 562 en Good aunque POT~T2 está al 60~\%, y el tablero, en 5.49~bar con la sesión conectada; R2 creó por radio la solicitud~13. (b) Al reponerlo llegan 613 en Good y 5.99~bar en el mismo segundo. (c) y (d) La misma prueba con el indicador «PLC (vía pasarela)». Recortes de las capturas completas y fechadas F6\_04, F6\_05, F6\_04b y F6\_05b (carpeta Evidencias del repositorio).}
+\label{fig:f6fallo}
+\end{figure*}
+
+\textit{Fallo provocado.} Hacia las 14:20:03 se quitó el cable Ethernet del ESP32 PLC del tablero~2 (Fig.~\ref{fig:f6fallo}a). El campo \texttt{plc} de la pasarela pasó de \texttt{true}, a las 14:20:02, a \texttt{false}, a las 14:20:05. UaExpert, en cambio, siguió mostrando \texttt{Presion} = 562 en Good, con marca de tiempo de origen 14:09:06.876, aunque durante el corte POT~T2 se llevó al 60~\%. El tablero quedó en 5.49~bar, con último dato 14:09:07, y su indicador «Conexión OPC UA» siguió en «CONECTADO (keepalive)». El camino de radio siguió funcionando: con POT~T1 al 35~\%, el tanque marcó 34.4~°C a las 14:21:09, y la Regla~R2 creó a las 14:21:11, con el cable todavía quitado, la solicitud~13 sobre TR-01. El cable se repuso hacia las 14:22:21, tras unos 2~min 18~s de corte (Fig.~\ref{fig:f6fallo}b): \texttt{plc} volvió a \texttt{true} a las 14:22:23, y en ese mismo segundo UaExpert recibió 613 en Good y el tablero marcó 5.99~bar, el valor de POT~T2 al 60~\%. Todo se recuperó solo, en menos de 3~s y sin tocar Node-RED.
+
+\textit{Indicador del PLC.} Como el tablero no distinguía un dato congelado de uno estable, se añadió al grupo Bombeo el indicador «PLC (vía pasarela)» (Tabla~\ref{tab:desvios}). Un \texttt{inject} cada 2~s lanza \texttt{GET http://192.168.1.64:8096/api/estado}, con 1.5~s de tiempo máximo, y una función (Anexo~E.4) escribe «EN LÍNEA», «⚠ SIN COMUNICACIÓN» o, si la pasarela no responde, «⚠ PASARELA SIN RESPUESTA», con la hora del cambio; solo actualiza el tablero cuando el estado cambia. Al quitar de nuevo el cable, el indicador pasó a «⚠ SIN COMUNICACIÓN desde 14:50:38», mientras UaExpert seguía con 562 en Good y POT~T2 ya estaba al 50~\% (Fig.~\ref{fig:f6fallo}c). Al reponerlo, marcó «EN LÍNEA desde 14:52:05», con 511 en UaExpert y 5~bar en el tablero (Fig.~\ref{fig:f6fallo}d). En los dos cambios, el indicador y el vigilante coincidieron con 1~s de diferencia.
+
+\begin{figure*}[!t]
+\centering
+\img{0.98\textwidth}{F6_06_wireshark_modbus}
+\caption{F6: tráfico Modbus TCP entre la pasarela (192.168.1.64) y el PLC (192.168.1.20) en Wireshark (Paso 34, 18-dic-2026, 15:00). Arriba, el filtro y ocho paquetes (sin la columna Protocol): una consulta FC3 cada 0.5~s y su respuesta en milisegundos. Debajo, la respuesta 7276 decodificada, con el registro~0 = 511 y los demás en 0, y su volcado hexadecimal, con la cabecera MBAP (naranja) y el comienzo de la PDU (azul). Recorte de la captura completa y fechada F6\_06; los paquetes filtrados están en \texttt{F6\_06\_modbus.pcapng} (carpeta Evidencias del repositorio).}
+\label{fig:f6wireshark}
+\end{figure*}
+
+\textit{Tráfico Modbus TCP.} Con el filtro del Paso 34, Wireshark mostró solo pares de consulta y respuesta entre la pasarela y el puerto 502 del PLC (Fig.~\ref{fig:f6wireshark}): unidad~1, función~3 (\textit{Read Holding Registers}), una consulta cada 0.50--0.54~s, que son los 0.5~s de espera de la pasarela más la vuelta, y la respuesta del PLC entre 0.01 y 5~ms después. La respuesta 7276, de la transacción 18\,753, llegó 1.922~ms después de su consulta; Wireshark decodifica sus 20~B de datos como diez registros: el 0 vale 511, con POT~T2 al 50~\% (5.0~bar), y los demás, 0. Los bytes siguen la estructura de la Sección~\ref{sec:modbus}: la cabecera MBAP \texttt{49 41 00 00 00 17 01} (transacción \texttt{0x4941} = 18\,753, protocolo~0, 23~B a continuación y unidad~1) y la PDU \texttt{03 14 01 FF 00 00 ...} (función~3, 20~B, registro~0 = \texttt{0x01FF} = 511), sin CRC. La respuesta ocupa 95~B (14 de Ethernet, 20 de IP, 32 de TCP, 7 de MBAP y 22 de PDU), y la consulta, 78~B, con una PDU de 5~B.
+
+\simfig[\linewidth]{F6_07_vista_general}{F6: vista general del 3D al terminar (18-dic-2026, 15:10), entregable~11 de la guía \cite{guia}: los dos tableros cableados, la antena de 915~MHz en el tablero~1, el switch y la pasarela LoRaWAN; el foco de REL-B, apagado. Debajo, ampliados, los indicadores del portal, POT~T1 y POT~T2, el estado LoRa (nodo unido, DevAddr \texttt{0192B714}, FCnt~4399) y la hora. Recorte de la captura completa y fechada F6\_07 (carpeta Evidencias del repositorio).}{fig:f6vista}
+
+\textit{Vista general y pirámide.} La Fig.~\ref{fig:f6vista} muestra el 3D al terminar, con los dos tableros cableados, la antena puesta y los indicadores del portal en verde. La pirámide de la Fig.~\ref{fig:piramide} es el borrador pasado a limpio tras comprobar cada dato: por ejemplo, los dos equipos del tablero~1 no tienen dirección en la red de planta, solo en el bus RS-485, y la decisión de las alarmas del tanque la toma el Controllino; el nodo solo las empaqueta y las transmite.
+
+\subsection{Tablas de recolección de datos}
+
+La Tabla~\ref{tab:pv8} sigue el recorrido de los dos datos, eslabón por eslabón, y el bloque de Odoo; la Tabla~\ref{tab:pv9} traza cada elemento a su nivel, su protocolo y la evidencia que lo respalda.
+
+\begin{table*}[!t]
+\caption{Recorrido de los dos datos y solicitudes en Odoo (Tabla PV.8 de la guía, Pasos 30 a 32), con el archivo de evidencia de cada fila (carpeta Evidencias)}
+\label{tab:pv8}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{>{\raggedright\arraybackslash}p{3.4cm}>{\raggedright\arraybackslash}p{2.35cm}c>{\raggedright\arraybackslash}p{6.85cm}>{\raggedright\arraybackslash}p{3.15cm}}
+\hline
+\textbf{Eslabón} & \textbf{Dónde se mira} & \textbf{¿Se ve?} & \textbf{Valor leído} & \textbf{Evidencia} \\
+\hline
+\multicolumn{5}{l}{\textit{Presión (bomba)}} \\
+ESP32 PLC del tablero 2, por Modbus TCP & mbpoll; Wireshark & Sí & Paso 31: [0]~=~460 con POT~T2 al 45~\%, el resto en 0. En la respuesta FC3 capturada, registro~0 = 511 (POT~T2 al 50~\%). En la F1, 511, 869, 767 y 613 (Tabla~\ref{tab:proteccion}) & F6\_01, F6\_06 (Figs.~\ref{fig:f6recorridos}a y \ref{fig:f6wireshark}); F1\_03--F1\_06 \\
+Pasarela OPC UA, por OPC UA & UaExpert & Sí & Paso 31: \texttt{Presion} = 460 en Good. En la F2, 685, igual al monitor serie del PLC & F6\_01; F2\_03 (Fig.~\ref{fig:f2estados}a) \\
+Node-RED & tablero & Sí & Paso 31: 4.5~bar (460 cuentas). Cambio simultáneo: 5.49~bar (562), último dato 14:09:07 & F6\_01, F6\_03 (Fig.~\ref{fig:f6simul}); F4\_02, F4\_03 \\
+\multicolumn{5}{l}{\textit{Temperatura (tanque)}} \\
+ChirpStack, objeto decodificado & su web (\textit{Events}) & Sí & Paso 32: 24.6~°C, nivel 100, FCnt~4207, 14:03:38. En la F3, 39.1~°C (FCnt~78) y el decodificador cargado & F6\_02 (Fig.~\ref{fig:f6recorridos}b); F3\_07--F3\_10 \\
+Broker MQTT & mosquitto\_sub & Sí & Paso 32: la misma trama, FCnt~4207, 19:03:38~UTC, 24.6~°C. En la F3, 19.7 y 39.1~°C (Fig.~\ref{fig:f3mqtt}) & F6\_02; F3\_04, F3\_05 \\
+Node-RED & tablero & Sí & Paso 32: 24.6~°C, último dato 14:03:38. Cambio simultáneo: 27.5~°C a las 14:09:15. Autocorrector 7/7 & F6\_02, F6\_03; F4\_04 (Fig.~\ref{fig:f4auto}) \\
+\multicolumn{5}{l}{\textit{Solicitud en Odoo (ensayo del Paso 30, Tabla~\ref{tab:ensayo}, y F6)}} \\
+Alarma de la bomba (R1, B-101) & Mantenimiento & Sí & ronda 1 $\rightarrow$ id~6 (00:04:27; prioridad \texttt{'3'}, 8.49~bar); ronda 2 $\rightarrow$ rechazo a las 00:30:31; ronda 3 $\rightarrow$ id~11 (00:41:30) & F5\_04, F5\_05, F5\_06, F5\_07 \\
+Alarma del tanque (R2, TR-01) & Mantenimiento & Sí & ronda 1 $\rightarrow$ id~7 (00:07:14; prioridad \texttt{'2'}, 39.1~°C); ronda 2 $\rightarrow$ rechazos a las 00:31:03 y 00:31:25; ronda 3 $\rightarrow$ id~12 (00:41:55). Antes, id~5 (01:33 del 17-dic). En la F6, id~13 (14:21:11, 34.4~°C), con el cable del PLC quitado & F5\_04, F5\_05, F5\_06, F5\_09; F6\_04 (Fig.~\ref{fig:f6fallo}a) \\
+Alarma repetida: no se duplica & Mantenimiento y depuración & Sí & en la ronda 2 ninguna solicitud nueva en los dos equipos; nunca dos abiertas sobre el mismo equipo. En la F6, la 13 siguió siendo la última mientras la temperatura siguió alta & F5\_05 (Fig.~\ref{fig:f5ensayo}a), F5\_06; F6\_05 \\
+\hline
+\end{tabular}
+\end{table*}
+
+\begin{table*}[!t]
+\caption{Trazabilidad del sistema (Tabla PV.9 de la guía), con los niveles de la Fig.~\ref{fig:piramide} y los archivos de evidencia (carpeta Evidencias)}
+\label{tab:pv9}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{>{\raggedright\arraybackslash}p{3.3cm}c>{\raggedright\arraybackslash}p{3.9cm}>{\raggedright\arraybackslash}p{3.9cm}>{\raggedright\arraybackslash}p{4.6cm}}
+\hline
+\textbf{Elemento} & \textbf{Nivel CIM} & \textbf{Protocolo} & \textbf{Figuras y tablas} & \textbf{Archivos de evidencia} \\
+\hline
+PLC de bombeo & 1 & Modbus TCP (servidor) & Figs.~\ref{fig:f1cableado}--\ref{fig:serie}, \ref{fig:f6recorridos} y \ref{fig:f6wireshark}; Tablas~\ref{tab:logica} y \ref{tab:proteccion} & F1\_01--F1\_06, F6\_01, F6\_06, F6\_07 \\
+Servidor OPC UA & 2 & Modbus TCP abajo, OPC UA arriba & Figs.~\ref{fig:f2arbol}, \ref{fig:f2estados}, \ref{fig:f6fallo} y \ref{fig:f6wireshark}; Tabla~\ref{tab:estadopasarela} & F0\_02, F2\_01--F2\_06, F6\_04--F6\_06 \\
+UaExpert & 2 & OPC UA (cliente) & Figs.~\ref{fig:f2arbol}, \ref{fig:f2estados}, \ref{fig:f6recorridos} y \ref{fig:f6fallo} & F2\_01--F2\_06, F6\_01, F6\_04--F6\_05b \\
+Nodo LoRaWAN del tanque & 1 & Modbus RTU abajo, LoRaWAN arriba & Figs.~\ref{fig:f3nodo}, \ref{fig:f6simul} y \ref{fig:f6vista}; Tabla~\ref{tab:trama} & F3\_01, F3\_02, F6\_03, F6\_07 \\
+Pasarela LoRaWAN y ChirpStack & 2 & Semtech UDP, MQTT & Figs.~\ref{fig:f3pasarela}--\ref{fig:f3auto}, \ref{fig:f6recorridos} y \ref{fig:f6vista}; Tabla~\ref{tab:radio} & F0\_02, F3\_03--F3\_10, F6\_02, F6\_07 \\
+Node-RED (tablero y reglas) & 2--3 & OPC UA (cliente), MQTT, JSON-RPC (cliente), HTTP al estado de la pasarela & Figs.~\ref{fig:f4tablero}--\ref{fig:f5ensayo} y \ref{fig:f6recorridos}--\ref{fig:f6fallo}; Tablas~\ref{tab:desvios} y \ref{tab:topicos} & F4\_01--F4\_05, F5\_02, F5\_05, F5\_08, F5\_09, F6\_01--F6\_05b \\
+Odoo & 4 & HTTP + JSON-RPC & Figs.~\ref{fig:f5manual}, \ref{fig:f5ensayo} y \ref{fig:f6fallo}; Tabla~\ref{tab:ensayo} & F0\_02, F5\_01--F5\_07, F6\_04 \\
+\hline
+\end{tabular}
+\end{table*}
+
+% =====================================================================
+\section{Análisis y discusión}
+
+\subsection{Qué camino es más rápido, y por qué}
+\label{sec:disc1}
+
+Hasta la pasarela de cada camino, los datos de F2 y F3 ya fijan el ritmo. La presión se refresca cada 0.5~s, que es el sondeo FC3 de la pasarela OPC UA, y la suscripción la entrega en cuanto cambia. La temperatura viaja como mucho una vez cada 21~s, y un cambio puede tardar hasta un periodo entero en salir: al subir POT~T1, el envío FCnt~41 aún llevó el valor viejo y el FCnt~42 el nuevo. Lo que fija ese ritmo no es la red IP, sino el aire: 205.8~ms por trama y el ciclo de trabajo del 1~\%.
+
+La F6 lo midió con un mismo cambio en los dos potenciómetros (Fig.~\ref{fig:f6simul}): la presión llegó al tablero en ${\approx}1$~s y la temperatura en ${\approx}8$~s. El retardo del camino de control casi no depende del instante del cambio: lo forman el sondeo de la pasarela, de hasta 0.5~s, y el intervalo de publicación de la suscripción OPC UA, de 500~ms. El del camino de monitoreo sí depende de él, porque el nodo transmite el último valor leído una vez cada 21~s: puede ir de casi 0 a 21~s, con una media de unos 10.5~s. En la prueba, el cambio se hizo unos 13~s después del ascendente de las 14:08:53, así que esperó al siguiente, el de las 14:09:14, y llegó al tablero un segundo después. La predicción~(a) acertó: llegó primero la presión. El porqué, dictado después de la prueba, coincide con lo medido, con dos matices: los 21~s de la radio no son un ajuste libre, sino el mínimo que impone el ciclo de trabajo, y son el peor caso, no el retardo típico.
+
+En el tablero, ese ritmo se ve en la hora del último dato, con un matiz: la del tanque se renueva cada 21~s aunque el valor no cambie, mientras que la de la bomba solo avanza cuando la presión cambia, porque la suscripción OPC UA informa por excepción. Por eso la frescura del camino de control no se lee en esa hora; y, como mostró el fallo provocado, tampoco en el estado de la sesión OPC UA, que siguió «CONECTADO» con el cable del PLC quitado (Sección~\ref{sec:disc2}). Lo que delata la pérdida del PLC es el estado \texttt{plc} de la pasarela, que ahora muestra el indicador «PLC (vía pasarela)».
+
+\subsection{Qué ocurre al quitar el cable del PLC}
+\label{sec:disc2}
+
+La pasarela fue la primera en enterarse. Lee el PLC con una FC3 cada 0.5~s y un tiempo máximo de 2~s por petición; al vencer ese tiempo pone su campo \texttt{plc} en \texttt{false}, como mucho unos 2.5~s después del corte, y lo vuelve a \texttt{true} en la primera lectura correcta. Pero esa información se queda en su estado HTTP: en el código de la pasarela del banco (\texttt{servidor\_opcua.py}), el error solo pone \texttt{ESTADO["plc"] = False}, sin cambiar el código de estado de los nodos. Así, todos los clientes OPC UA (UaExpert, el tablero y la Regla~R1) siguieron recibiendo el último valor con calidad Good, igual que si la presión estuviera quieta; solo la marca de tiempo de origen, detenida en las 14:09:06.876, lo insinuaba a quien la mirara. La sesión OPC UA tampoco lo delató, porque estaba sana: lo roto era el tramo entre la pasarela y el PLC, por debajo de ella.
+
+La consecuencia importa para la gestión: si la presión hubiera subido durante el corte, \texttt{Bombeo.Alarma} habría seguido en \texttt{false} con calidad Good, y R1 no habría pedido mantenimiento. La bomba, en cambio, se habría parado igual, porque la protección vive en el PLC, que siguió leyendo su entrada durante el corte: la primera lectura tras reponer el cable ya trajo el valor nuevo, 613 cuentas. Lo demás no notó nada: el camino de radio y Odoo no dependen de ese cable, y la solicitud~13 se creó con el cable quitado. Al volver el enlace, todo se recuperó solo en menos de 3~s, porque la pasarela reintenta la conexión en cada vuelta y la sesión OPC UA de Node-RED nunca se cayó.
+
+Del lado del proyecto, el indicador «PLC (vía pasarela)» hizo visible el fallo en el tablero, con 1~s de diferencia respecto del vigilante (Fig.~\ref{fig:f6fallo}c y~d). Tiene dos límites: lee el estado por HTTP, fuera de OPC UA, y solo lo ve el tablero, no R1 ni UaExpert. Por eso se deja como observación al banco que la pasarela, al perder el PLC, marque sus nodos con un código de estado que lo diga, como \texttt{BadNoCommunication}, o \texttt{UncertainLastUsableValue} si se prefiere conservar el último valor, o que publique un nodo de diagnóstico con el estado del enlace \cite{iec62541}. Así, cualquier cliente lo sabría por el propio OPC UA.
+
+\subsection{Por qué no se duplican las solicitudes}
+\label{sec:disc3}
+
+Antes de cada creación, el flujo le pregunta a Odoo cuántas solicitudes abiertas hay sobre el equipo, con \texttt{search\_count} y el dominio de equipo y etapa no cerrada. Se le pregunta a Odoo, y no a una memoria de Node-RED, porque quien cierra la solicitud es una persona en el ERP: Odoo es la fuente de verdad, y la respuesta sigue siendo correcta aunque Node-RED se reinicie. La prueba manual mostró el contraejemplo: sin la consulta, cada disparo creó otra solicitud idéntica. Con ella, la alarma de temperatura sostenida creó una sola solicitud en seis minutos, durante los cuales llegaron unos 17 ascendentes en alarma; sin la consulta, una hora de alarma habría producido unas 170. El ensayo del Paso 30 lo confirma en los dos equipos (bloque de Odoo de la Tabla~\ref{tab:pv8}): en la segunda ronda las dos reglas se dispararon, la consulta encontró la solicitud abierta y no se creó ninguna; tras el cierre, la tercera alarma creó una por equipo.
+
+Las dos reglas no se disparan igual. R1 actúa por flanco: el temporizador arranca cuando \texttt{Alarma} pasa a \texttt{true}, y un episodio de alarma da un solo disparo, dure lo que dure. R2 actúa por nivel: cada ascendente con \texttt{alarma\_temp} en \texttt{true} es un disparo nuevo, y solo la consulta a Odoo evita la repetición. Por eso, si se cierra la solicitud del tanque con la temperatura todavía alta, el siguiente ascendente abre otra: la regla hace lo que debe, porque la falla sigue presente. En planta, una orden no se cierra sin haber resuelto la causa; si se quisiera una sola solicitud por episodio, R2 tendría que detectar el flanco de \texttt{alarma\_temp}, como R1.
+
+La integración deja, además, traza de cada decisión: cada rechazo queda en el panel de depuración con su hora (\texttt{node.warn}, Fig.~\ref{fig:f5ensayo}a), y no solo en el estado del nodo, que guarda el último. Y resuelve dos condiciones de carrera: el candado por equipo cubre dos disparos casi simultáneos que preguntan antes de que el primero haya creado, y en el tablero el valor inicial del grupo ERP («sin solicitudes todavía»), que al arrancar llegaba después de la solicitud retenida y la pisaba, ahora solo se muestra si aún no llegó ninguna.
+
+La predicción~(b), «Simplemente se mantiene la alarma, no se repite.», acierta en lo observable: con una solicitud abierta, la alarma repetida no creó otra, ni en la segunda ronda del ensayo ni en la F6, donde la 13 siguió siendo la última mientras la temperatura del tanque seguía alta. El matiz está en quién lo evita. No es Odoo: el ERP acepta cada \texttt{create} que recibe, como mostró la prueba manual con cuatro solicitudes idénticas. Lo evita la regla de antirrepetición del flujo, con la consulta \texttt{search\_count} y el candado por equipo; sin ella, R2, que actúa por nivel, habría creado una solicitud por cada ascendente en alarma, una cada 21~s.
+
+\subsection{Qué es real, qué emulado y qué calculado}
+
+La Fig.~\ref{fig:piramide} marca cada elemento como real, emulado o calculado. En la F1 son reales las tramas Modbus TCP entre los clientes y el PLC; es emulado el ESP32 PLC, que ejecuta el programa tal cual se escribió, junto con el potenciómetro, el ADC y los relés. Valen tal cual en una planta el mapa de registros, los umbrales de 818 y 716 cuentas con su histéresis, el enclavamiento y el comportamiento tras el rearme. Habría que volver a obtener allí la calibración del transmisor real frente a la escala convencional de 10~bar, el tiempo de ciclo del autómata y el de respuesta del contactor, y la realimentación de marcha, que en el banco copia la orden de REL-A y en planta debe leerse del contacto auxiliar. En la F2 son reales la pasarela, un programa en Python que corre en Docker, con su servidor OPC UA, sus sesiones, suscripciones y contadores; UaExpert, y las tramas Modbus TCP entre la pasarela y el PLC. Lo único emulado de ese eslabón sigue siendo el PLC. En la F3 son reales ChirpStack, su bridge, el broker y todas las tramas IP: Semtech UDP hacia el bridge, y MQTT hacia ChirpStack y hacia \texttt{mosquitto\_sub}. Son emulados el RN2903, que responde a sus comandos de texto y aplica la seguridad real de LoRaWAN 1.0 (AES-128, MIC y contadores), la pasarela HT-M7603 y los dos PLC. Y es calculado el aire: la RSSI de $-17$ a $-29$~dBm y la SNR de 9 a 10~dB salen de un modelo de pérdidas según la posición y la antena, no de una medida. Por eso valen tal cual el plan de canales, la trama, el periodo y su justificación por tiempo en el aire, pero no el margen de enlace: con SF9, que demodula hasta unos $-12.5$~dB de SNR, el banco deja más de 20~dB de margen que en campo habría que medir. En la F4 y la F5 todo es software real: Node-RED, el broker y Odoo corren en Docker, y cada notificación OPC UA, cada mensaje MQTT y cada petición HTTP con JSON-RPC viajan de verdad por la red \texttt{tab\_lan}. Lo único emulado sigue estando abajo, en los PLC que originan los datos. Por eso valen tal cual en una planta los flujos, las reglas, la antirrepetición y las llamadas a la API, y habría que rehacer la seguridad: credenciales fuera del flujo, HTTPS hacia el ERP y la separación OT/IT que se discute más abajo. En la F6, las tramas que capturó Wireshark son reales; el corte del cable es emulado, un clic en el 3D, pero lo que hizo la pasarela al perder el PLC, con su tiempo máximo de 2~s y su reconexión, es el comportamiento de su código real.
+
+\subsection{Qué cambiaría al pasar al banco físico}
+Recorriendo la pirámide de abajo arriba: en el Nivel~0, el cableado, la alimentación de 24~V y la antena dejarían de ser un clic; habría que tender cada conexión y verificarla antes de energizar. En el Nivel~1, el servidor Modbus TCP pasaría al Controllino Mega, que en el banco físico sí lo ofrece \cite{guia}. El programa del Anexo~A se portaría a su biblioteca de red y a sus entradas y relés, y habría que repetir la prueba de la protección de la Tabla~\ref{tab:proteccion}, ahora con tiempos de ciclo y de respuesta reales, y tomar la realimentación de marcha de un contacto auxiliar. En la pasarela OPC UA solo cambiaría la dirección del PLC en \texttt{OPCUA\_PLC}. En la cadena de radio, la pasarela y el aire serían reales: habría que repetir la unión, medir en el sitio la RSSI y la SNR, que en el banco salen de un modelo, y comprobar el margen de enlace y la pérdida de tramas.
+
+Se conservaría lo que vive en el software y en los contratos: registros y umbrales, modelo OPC UA, trama y decodificador, periodo de 21~s, tópicos MQTT, flujos y reglas. Habría que repetir las pruebas que dependen del medio físico: el recorrido de los dos datos, el fallo provocado, ahora con un cable de verdad, y la captura de tráfico, que en una red con switch exige un puerto espejo.
+
+\subsection{Por qué Node-RED lee por OPC UA y no por Modbus}
+
+En la práctica de WiFi industrial, MQTT y Node-RED, Node-RED leía el PLC directamente por Modbus TCP: cada cliente que se sume abre su propia conexión al PLC y recibe enteros de 16~bits en direcciones que solo sabe interpretar quien conoce el programa. La F2 muestra lo que se gana al poner la pasarela en medio. Primero, el significado: \texttt{ns=2;s=Bombeo.Presion} es una variable con nombre, tipo UInt16, código de estado y marca de tiempo, y su unidad la fija el contrato de datos; el registro~[0] es solo un número en una dirección. Segundo, los permisos por variable: \texttt{Presion} y \texttt{BombaMarcha} se publican con acceso CurrentRead (Fig.~\ref{fig:f2arbol}), y ningún cliente puede escribirlas, mientras que en Modbus cualquier cliente con acceso a la red puede escribir cualquier registro \textit{holding}, como hizo mbpoll en la F1. Tercero, un interbloqueo central: con \texttt{Remote} en \texttt{false} la pasarela rechazó las cinco escrituras en un solo punto y las dejó contadas. Cuarto, la suscripción: el cliente recibe solo los cambios, con su calidad, en lugar de sondear. Quinto, el PLC tiene un único cliente Modbus, la pasarela, que lo lee con una FC3 cada 0.5~s aunque arriba haya varios clientes OPC UA; en la prueba la pasarela registró hasta 2 sesiones y 3 suscripciones. Un único punto de agregación da a la planta un solo lugar donde nombrar, proteger y auditar los datos, y deja en el PLC una carga de comunicación fija que no crece con el número de clientes. La F4 lo confirma desde el cliente: Node-RED recibió la presión ya nombrada y tipada, solo cuando cambiaba, y abrió dos suscripciones, la del tablero y la de la Regla~R1, sin que el PLC lo note: su único cliente Modbus sigue siendo la pasarela.
+
+\subsection{Protección en el PLC, gestión en el ERP}
+
+Las F4 y F5 completan la escala de tiempos de la pirámide. La protección actúa en el PLC en la misma vuelta del programa, en milisegundos y sin red (F1); el tablero supervisa en 0.5~s por el camino de control y en 21~s por el de monitoreo; la Regla~R1 espera 10~s, y la solicitud que crea se atiende en minutos u horas. Cada capa decide a su ritmo y ninguna depende de la de arriba: si caen Node-RED, Odoo o el cable de red, la bomba se detiene igual, y lo que se retrasa o se pierde es el registro (Sección~\ref{sec:disc2}). Los 10~s de R1 cumplen la función de un temporizador TON: como la alarma queda enclavada en el PLC, un rearme en menos de 10~s significa que el problema se resolvió en sitio y no genera trabajo administrativo; si la alarma persiste, se pide mantenimiento. El enclavamiento con rearme manual, a diferencia de la histéresis automática de un control normal, evita el ciclo arranque--sobrepresión--paro y obliga a revisar la causa. En una planta real se añadiría una tercera capa independiente del PLC, como una válvula de alivio o un presostato cableado.
+
+\subsection{Hasta dónde puede bajar una orden}
+
+La F1 muestra dónde debe residir una decisión de seguridad. La protección disparó al cruzar 818 cuentas sin que ningún cliente interviniera: después de la orden de marcha nadie escribió en el PLC (Fig.~\ref{fig:serie}b), y la lógica corre en cada vuelta del programa, haya o no conexión. La F2 lo confirma desde arriba: la pasarela decide si una orden llega al PLC, y rechazó cinco con \texttt{Remote} en \texttt{false} y dejó pasar dos con \texttt{Remote} en \texttt{true}, pero no interviene en la protección, que sigue en el programa del PLC: con la alarma enclavada, una orden de marcha llegue por donde llegue se anula (Tabla~\ref{tab:logica}). Si una solicitud abierta en Odoo debiera inhibir la bomba y la orden bajara como una escritura en el registro~[4], el PLC conservaría el último valor escrito. Si Odoo, Node-RED o la red cayeran con el bloqueo activo, nadie podría levantarlo; y si cayeran justo antes de imponerlo, la bomba seguiría marchando sin que nadie lo supiera. Para que el fallo sea seguro, la decisión debe residir en el Nivel~1: el PLC recibe el bloqueo como un permiso que solo vale mientras llegue renovado, por ejemplo con un latido, y aplica por su cuenta el estado seguro definido para el proceso cuando deja de recibirlo. Odoo solo registra y solicita. El fallo provocado de la F6 lo mostró en pequeño: con el enlace entre la pasarela y el PLC cortado, arriba se siguió viendo el último valor en Good y ninguna orden habría llegado al PLC; lo que siguió funcionando fue lo que reside abajo, el PLC con su protección.
+
+\subsection{La frontera OT/IT}
+\label{sec:otit}
+
+Node-RED vive a los dos lados de la frontera de la Fig.~\ref{fig:piramide}: su tablero supervisa el proceso (OT) y su flujo de gestión llama a la API de Odoo (IT). Un mismo proceso con conexiones a la red de control y a la de gestión es un puente directo entre ambas: si se compromete desde el lado IT, alcanza la pasarela OPC UA y, con \texttt{Remote} en \texttt{true}, las escrituras hacia el PLC. En una planta real se separarían las dos funciones \cite{orellana}: un Node-RED de supervisión en la zona OT, que solo lee de la pasarela OPC UA y del broker, y uno de gestión en una zona intermedia, que solo recibe por un único conducto los eventos de alarma ya agregados y solo habla con Odoo por el puerto 8069. Ninguna orden bajaría desde la zona IT al PLC. \pendiente{contrastar con lo visto en la Clase 11.}
+
+% =====================================================================
+\section{Conclusiones}
+
+\begin{itemize}
+\item La protección por sobrepresión funcionó en el propio PLC de bombeo, con histéresis y enclavamiento. Con la bomba en marcha disparó a 869 cuentas (8.5~bar, por encima de 818), rechazó el rearme a 767 cuentas (7.5~bar, dentro de la banda de 102 cuentas) y lo aceptó a 613 (6.0~bar). La bomba no volvió a arrancar sola.
+\item El despliegue en el orden L13, L11 y L10 dejó conviviendo las tres pilas, con siete contenedores en ejecución. Al levantar Odoo sin el MES de su práctica, ningún proceso ajeno escribe en el registro de orden del PLC de bombeo, y el autocorrector de LoRaWAN dio 6 de 7 con Odoo y la pasarela OPC UA encendidas: las pilas no interfieren.
+\item El tanque llegó por radio hasta MQTT sin pérdidas: la pasarela recibió, validó y reenvió 41 de 41 tramas, todas de 22~B con SF9 cada 21~s, el mínimo que permite un ciclo de trabajo del 1~\%. La alarma de temperatura apareció en el primer envío posterior al cambio (FCnt~42), como corresponde a un nodo de clase~A.
+\item La pasarela publicó la presión sin alterarla y con significado: \texttt{Presion} valió 685 en UaExpert y en el PLC a la misma hora, en Good, como UInt16 de solo lectura. Su interbloqueo actuó en un único punto: con \texttt{Remote} en \texttt{false} rechazó las 5 escrituras intentadas, y con \texttt{Remote} en \texttt{true} aceptó las 2 de la prueba de marcha y paro.
+\item Node-RED unió los dos caminos en un tablero único: 5.59~bar por OPC UA, con la sesión en \textit{keepalive}, y 31.4~°C por LoRaWAN, cada uno con la hora de su último dato. La paleta OPC UA, que la guía dejaba sin comprobar, se instaló y funcionó en el Node-RED del banco, y el autocorrector de LoRaWAN dio 7 de 7 con Odoo y la pasarela OPC UA encendidas.
+\item La API JSON-RPC de Odoo respondió desde el Node-RED del banco: login con \texttt{uid}~=~2 y creación de solicitudes con equipo, tipo, prioridad y motivo. En el ensayo del Paso 30, en los dos equipos, la primera alarma creó una solicitud (6 sobre B-101 y 7 sobre TR-01), la segunda ninguna, con cada rechazo registrado, y la tercera, tras el cierre, otra (11 y 12): nunca hubo dos solicitudes abiertas sobre el mismo equipo. Cada solicitud llegó al grupo ERP del tablero por \texttt{planta/erp/solicitud}.
+\item Los dos datos cruzaron todos los eslabones sin alterarse: 460 cuentas de mbpoll al tablero (4.5~bar) y el ascendente FCnt~4207, con 24.6~°C, de ChirpStack al tablero; Wireshark confirmó una FC3 cada 0.5~s. Ante un mismo cambio, la presión llegó en ${\approx}1$~s y la temperatura en ${\approx}8$~s, de un máximo de 21~s, como anticipaba la predicción~(a).
+\item Al quitar el cable del PLC, la pasarela lo detectó en menos de 3~s, pero OPC UA siguió entregando 562 cuentas en Good con la sesión «CONECTADO»: ni la calidad ni la sesión bastan para saber si el dato está vivo. El indicador «PLC (vía pasarela)» lo hizo visible, y se recomienda al banco marcarlo en el código de estado. La protección, la radio y Odoo no se vieron afectados (solicitud~13) y todo se recuperó solo en menos de 3~s.
+\end{itemize}
+
+\FloatBarrier
+% Equilibra las dos columnas de la última página: salto de columna antes de la referencia indicada.
+% Revisar el número al añadir texto de F3--F6.
+% \IEEEtriggeratref{4}  % sin salto: con F3 las referencias caben en la columna derecha de la última página
+\begin{thebibliography}{00}
+\interlinepenalty=10000
+
+\bibitem{guia}
+P. A. Barbecho Bautista, ``Proyecto PV: proyecto final en el banco virtual 3D. Del campo al ERP: integración de Modbus TCP, OPC UA, LoRaWAN, Node-RED y Odoo sobre la pirámide CIM,'' \textit{Guía de laboratorios de Informática Industrial}, v.~1.0. Universidad de Cuenca, 2026.
+
+\bibitem{modbus_ap}
+Modbus Organization, \textit{MODBUS Application Protocol Specification V1.1b3}, 2012. [En línea]. Disponible en: \url{https://modbus.org}
+
+\bibitem{modbus_tcp}
+Modbus Organization, \textit{MODBUS Messaging on TCP/IP Implementation Guide V1.0b}, 2006. [En línea]. Disponible en: \url{https://modbus.org}
+
+\bibitem{iec62541}
+International Electrotechnical Commission, \textit{IEC 62541-4:2020 --- OPC Unified Architecture. Part 4: Services}. Ginebra, Suiza: IEC, 2020.
+
+\bibitem{mahnke}
+W. Mahnke, S.-H. Leitner y M. Damm, \textit{OPC Unified Architecture}. Berlín, Alemania: Springer, 2009.
+
+\bibitem{iec62264}
+International Electrotechnical Commission, \textit{IEC 62264-1:2013 --- Enterprise-control system integration. Part 1: Models and terminology}. Ginebra, Suiza: IEC, 2013.
+
+\bibitem{lorawan104}
+LoRa Alliance Technical Committee, \textit{LoRaWAN L2 1.0.4 Specification (TS001-1.0.4)}. Fremont, CA, EE.~UU.: LoRa Alliance, 2020. [En línea]. Disponible en: \url{https://lora-alliance.org}
+
+\bibitem{mqtt311}
+A. Banks y R. Gupta, Eds., \textit{MQTT Version 3.1.1}, OASIS Standard, 2014. [En línea]. Disponible en: \url{https://docs.oasis-open.org/mqtt/mqtt/v3.1.1/mqtt-v3.1.1.html}
+
+\bibitem{chirpstack_mqtt}
+ChirpStack, ``MQTT integration,'' \textit{ChirpStack documentation}. [En línea]. Disponible en: \url{https://www.chirpstack.io/docs/chirpstack/integrations/mqtt.html}
+
+\bibitem{nodered}
+OpenJS Foundation, ``Node-RED documentation.'' [En línea]. Disponible en: \url{https://nodered.org/docs/}
+
+\bibitem{odoo_api}
+Odoo S.A., ``External API,'' \textit{Odoo 17.0 Developer Documentation}. [En línea]. Disponible en: \url{https://www.odoo.com/documentation/17.0/developer/reference/external_api.html}
+
+\bibitem{orellana}
+S. Orellana, \textit{IIoT: convergencia OT/IT, computación de borde y casos de aplicación en el Ecuador}. Cuenca, Ecuador: MedCon, 2023.
+
+\end{thebibliography}
+
+\onecolumn
+\section*{Anexos: programas, configuración y flujos}
+
+\pendiente{enlace al repositorio Git con el código, el \texttt{README.md} de réplica y el \texttt{.gitignore} de credenciales, sin AppKey ni contraseñas.}
+
+\subsection*{A. Programa del PLC de bombeo: servidor Modbus TCP con protección local (F1)}
+\label{an:plc}
+\lstinputlisting[language=C++]{codigo/esp32plc_bombeo_tcp.ino}
+
+\subsection*{B. Pasarela OPC UA: línea cambiada en \texttt{docker-compose.yml} (F0)}
+\label{an:compose}
+Única modificación sobre el archivo del banco: el valor de \texttt{OPCUA\_PLC}, que de fábrica es \texttt{192.168.1.10:502}.
+\begin{lstlisting}
+services:
+  opcua:
+    image: python:3.12-slim
+    container_name: l13-opcua
+    working_dir: /app
+    command: sh -c "pip install --no-cache-dir asyncua==1.1.5 pymodbus==3.6.9 >/dev/null 2>&1 && python -u servidor_opcua.py"
+    environment:
+      OPCUA_PLC: "192.168.1.20:502"
+    volumes: ["./:/app"]
+    ports: ["127.0.0.1:4841:4841"]
+    networks:
+      l13: {}
+      tab_lan: { ipv4_address: 192.168.1.64 }
+\end{lstlisting}
+
+\subsection*{C. Modelo OPC UA de la pasarela: \texttt{modelo.json} (F2)}
+Archivo \texttt{Config/modelo.json} del repositorio, que la pasarela lee al arrancar.
+\lstinputlisting{codigo/modelo.json}
+
+\subsection*{D. Programas del esclavo y del nodo LoRaWAN del tanque (F3)}
+Los tres listados son copias idénticas de los programas de la práctica de LoRaWAN que se subieron al banco en la F3 (\texttt{controllino\_esclavo\_l10.ino} y \texttt{esp32plc\_l10\_nodo.ino}) y del decodificador cargado en ChirpStack, salvo las claves: \texttt{JOIN\_EUI} y \texttt{APP\_KEY} aparecen en ceros, porque el nodo real lleva las de su registro en ChirpStack, que no se publican. Los comentarios conservan la numeración de la práctica de origen. En el nodo, \texttt{empaquetar()} arma la trama de 9~B de la Tabla~\ref{tab:trama} y \texttt{T\_ENVIO = 21000} fija el periodo de 21~s con DR1 (SF9).
+
+\textit{D.1. Esclavo Modbus RTU en el Controllino 1} (\texttt{controllino\_esclavo\_tanque.ino}).
+\lstinputlisting[language=C++]{codigo/controllino_esclavo_tanque.ino}
+
+\textit{D.2. Maestro RTU y nodo LoRaWAN en el ESP32 PLC 1} (\texttt{esp32plc\_nodo\_tanque.ino}).
+\lstinputlisting[language=C++]{codigo/esp32plc_nodo_tanque.ino}
+
+\textit{D.3. Decodificador de subida en ChirpStack} (\texttt{decodificador.js}).
+\lstinputlisting{codigo/decodificador.js}
+
+\subsection*{E. Flujos de Node-RED (pestañas «Supervisión» y «Gestión»)}
+Los flujos están en la carpeta \texttt{NodeRED/} del repositorio: \texttt{flujo\_supervision.json} («Supervisión», 55 nodos, reexportado en la F6 con los cuatro del indicador del PLC) y \texttt{flujo\_gestion.json} («Gestión», 37 nodos, exportado al cerrar la F5), con sus nodos de configuración y sin credenciales ---en «preparar login», la clave del Odoo local va como el marcador \texttt{CAMBIAR\_CLAVE}, que se reemplaza al importar; en producción iría fuera del flujo---, y los archivos de importación por pasos \texttt{pasos20\_21\_supervision.json}, \texttt{paso22\_tablero.json}, \texttt{paso22b\_erp\_filas.json}, \texttt{pasos26\_27\_gestion.json}, \texttt{pasos28\_29\_reglas.json} y \texttt{paso33b\_indicador\_plc.json}. Se reproducen las tres funciones que deciden cuándo se crea una solicitud y la del indicador del PLC.
+
+\needspace{14\baselineskip}
+\textit{E.1. Regla R1: alarma 10~s seguidos} (nodo \texttt{function}; la última línea va en su pestaña \textit{On Stop}).
+\lstinputlisting[language=JavaScript]{codigo/nr_r1_alarma_10s.js}
+
+\needspace{14\baselineskip}
+\textit{E.2. Antirrepetición: ¿hay una solicitud abierta sobre el equipo?}
+\lstinputlisting[language=JavaScript]{codigo/nr_hay_abierta.js}
+
+\needspace{14\baselineskip}
+\textit{E.3. Decidir y crear la solicitud} (con el aviso \texttt{node.warn} de cada rechazo).
+\lstinputlisting[language=JavaScript]{codigo/nr_decidir_crear.js}
+
+\needspace{10\baselineskip}
+\textit{E.4. Indicador «PLC (vía pasarela)»} (nodo \texttt{function} «estado del PLC», entre el \texttt{http request} a \texttt{/api/estado} y el \texttt{ui-text} del grupo Bombeo; F6).
+\lstinputlisting[language=JavaScript]{codigo/nr_estado_plc.js}
+
+\subsection*{F. Hoja de verificación por fase (Tabla PV.10)}
+\pendiente{la fecha y el visto bueno de cada fase los registra el docente en la sesión de verificación; la hoja firmada se adjunta aquí.}
+
+\end{document}
