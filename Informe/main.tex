@@ -841,7 +841,7 @@ La F1 muestra dónde debe residir una decisión de seguridad. La protección dis
 \subsection{La frontera OT/IT}
 \label{sec:otit}
 
-Node-RED vive a los dos lados de la frontera de la Fig.~\ref{fig:piramide}: su tablero supervisa el proceso (OT) y su flujo de gestión llama a la API de Odoo (IT). Un mismo proceso con conexiones a la red de control y a la de gestión es un puente directo entre ambas: si se compromete desde el lado IT, alcanza la pasarela OPC UA y, con \texttt{Remote} en \texttt{true}, las escrituras hacia el PLC. En una planta real se separarían las dos funciones \cite{orellana}: un Node-RED de supervisión en la zona OT, que solo lee de la pasarela OPC UA y del broker, y uno de gestión en una zona intermedia, que solo recibe por un único conducto los eventos de alarma ya agregados y solo habla con Odoo por el puerto 8069. Ninguna orden bajaría desde la zona IT al PLC. \pendiente{contrastar con lo visto en la Clase 11.}
+Node-RED vive a los dos lados de la frontera de la Fig.~\ref{fig:piramide}: su tablero supervisa el proceso (OT) y su flujo de gestión llama a la API de Odoo (IT). Un mismo proceso con conexiones a la red de control y a la de gestión es un puente directo entre ambas: si se compromete desde el lado IT, alcanza la pasarela OPC UA y, con \texttt{Remote} en \texttt{true}, las escrituras hacia el PLC. En una planta real se separarían las dos funciones \cite{orellana}: un Node-RED de supervisión en la zona OT, que solo lee de la pasarela OPC UA y del broker, y uno de gestión en una zona intermedia, que solo recibe por un único conducto los eventos de alarma ya agregados y solo habla con Odoo por el puerto 8069. Ninguna orden bajaría desde la zona IT al PLC.
 
 % =====================================================================
 \section{Conclusiones}
@@ -905,7 +905,7 @@ S. Orellana, \textit{IIoT: convergencia OT/IT, computación de borde y casos de 
 \onecolumn
 \section*{Anexos: programas, configuración y flujos}
 
-\pendiente{enlace al repositorio Git con el código, el \texttt{README.md} de réplica y el \texttt{.gitignore} de credenciales, sin AppKey ni contraseñas.}
+El código, la configuración, los flujos, las evidencias, el \texttt{README.md} de réplica y el \texttt{.gitignore} de credenciales están en el repositorio Git del proyecto, sin AppKey ni contraseñas: \url{https://github.com/diegocaceres-boop/PV-Del-campo-al-ERP}.
 
 \subsection*{A. Programa del PLC de bombeo: servidor Modbus TCP con protección local (F1)}
 \label{an:plc}
@@ -966,6 +966,6 @@ Los flujos están en la carpeta \texttt{NodeRED/} del repositorio: \texttt{flujo
 \lstinputlisting[language=JavaScript]{codigo/nr_estado_plc.js}
 
 \subsection*{F. Hoja de verificación por fase (Tabla PV.10)}
-\pendiente{la fecha y el visto bueno de cada fase los registra el docente en la sesión de verificación; la hoja firmada se adjunta aquí.}
+La fecha y el visto bueno de cada fase los registra el docente en la sesión de verificación; la hoja firmada se adjunta aquí.
 
 \end{document}
