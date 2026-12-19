@@ -18,9 +18,8 @@ Todo corre en el **banco virtual 3D del DEET** ([Practicas-Banco-Deet](https://g
 | `Codigo/` | Programas de los equipos (ver la tabla de réplica) y el decodificador de ChirpStack |
 | `Config/` | Los dos archivos del banco que se modificaron para la pasarela OPC UA: `modelo.json` y `docker-compose_L13.yml` |
 | `NodeRED/` | Flujos exportados: `flujo_supervision.json` (55 nodos) y `flujo_gestion.json` (37 nodos). Los `paso*.json` son los mismos nodos por pasos, como se importan en la guía |
-| `Evidencias/` | Capturas fechadas de cada fase (F0 a F6) y la captura de red `F6_06_modbus.pcapng` |
+| `Evidencias/` | Capturas fechadas de cada fase (F0 a F6), la captura de red `F6_06_modbus.pcapng` y el dossier de evidencias `PV_Evidencias.pdf`: qué demuestra cada captura, con el dato clave ampliado y su fecha, la trazabilidad de cada entregable a sus capturas y al informe, y el mapa del sistema con las capturas de cada pieza |
 | `Observaciones/` | Validación del banco virtual en dos momentos, con incidencias, observaciones y propuestas de mejora: `Observaciones_Banco_PV_DiegoCaceres.pdf` (proyecto final, diciembre de 2026) y `L10/Observaciones_Banco_L10_DiegoCaceres.pdf` (Práctica L10, noviembre de 2026), cada uno con su fuente. Varias propuestas del documento de la L10 ya están atendidas en la versión del banco usada en el proyecto |
-| `EvidenciasProyecto/` | Dossier de evidencias: qué demuestra cada captura, con el dato clave ampliado y su fecha, y la trazabilidad de cada entregable a sus capturas y al informe. `PV_Evidencias.pdf` y su fuente (`main.tex`, recortes en `figuras/`, script de recortes `figuras_evidencias.py`) |
 
 ## Requisitos
 
