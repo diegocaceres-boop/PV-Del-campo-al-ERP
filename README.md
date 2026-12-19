@@ -14,7 +14,7 @@ Todo corre en el **banco virtual 3D del DEET** ([Practicas-Banco-Deet](https://g
 
 | Carpeta | Contenido |
 |---|---|
-| `Informe/` | Informe en formato IEEE: `PV_Caceres_Lamar.pdf` y su fuente (`main.tex`, figuras recortadas en `Figures/`, listados en `codigo/`, script de recortes `figuras_informe.py`) |
+| `Informe/` | Informe en formato IEEE: `PV_Caceres_Lamar.pdf` |
 | `Codigo/` | Programas de los equipos (ver la tabla de réplica) y el decodificador de ChirpStack |
 | `Config/` | Los dos archivos del banco que se modificaron para la pasarela OPC UA: `modelo.json` y `docker-compose_L13.yml` |
 | `NodeRED/` | Flujos exportados: `flujo_supervision.json` (55 nodos) y `flujo_gestion.json` (37 nodos). Los `paso*.json` son los mismos nodos por pasos, como se importan en la guía |
