@@ -174,7 +174,7 @@ Se mantienen los criterios del documento de la L10: \textbf{I} para las incidenc
 I1 & La pasarela OPC UA mantiene la calidad \emph{Good} cuando pierde el PLC & \cat{Infraestructura} & \Media \\
 \midrule
 O1 & Una pestaña nueva del portal pone los potenciómetros en 0 & \cat{Portal} & \Obs \\
-O2 & Falta un aviso de «tablero preparado y listo» al terminar de preparar & \cat{Portal} & \Obs \\
+O2 & «Preparar el tablero» no muestra el avance ni avisa al final & \cat{Portal} & \Obs \\
 \midrule
 R1 & Rotular los LED del ESP32 PLC y mostrar REL-B en el portal & \cat{Portal} & \Rec \\
 R2 & Que «Soltar solas las imágenes…» no borre las de una pila preparada & \cat{Portal} & \Rec \\
@@ -211,15 +211,15 @@ Ningún nodo cambia su \texttt{StatusCode}, así que el último valor se sigue p
 \section{\faEye\enspace Observaciones sobre el banco virtual}
 
 \begin{tarjeta}{obs}{O1}{Una pestaña nueva del portal pone los potenciómetros en 0}{\cat{Portal}\ \Obs}
-\campo{Qué se observó.} Al abrir una nueva pestaña del portal, la que contiene el banco, los valores de los potenciómetros de los dos tableros se van a 0, aunque nadie los haya movido. La pestaña que ya estaba abierta sigue mostrando los valores anteriores, que ya no son los del banco. Así, una prueba de umbrales (en el proyecto, la protección de la bomba a 818 cuentas y su rearme bajo 716) puede dar un resultado falso sin tocar la perilla.
+\campo{Qué se observó.} Al abrir una nueva pestaña del portal, la que contiene el banco, los valores de los potenciómetros de los dos tableros se van a 0, aunque nadie los haya movido. La pestaña que ya estaba abierta sigue mostrando los valores anteriores, que ya no son los del banco.
 
 \campo{Sugerencia.} Que una pestaña nueva tome la posición actual de los potenciómetros del banco en lugar de reiniciarlos, y que todas las pestañas muestren el mismo valor.
 \end{tarjeta}
 
-\begin{tarjeta}{obs}{O2}{Falta un aviso de «tablero preparado y listo»}{\cat{Portal}\ \Obs}
+\begin{tarjeta}{obs}{O2}{«Preparar el tablero» no muestra el avance ni avisa al final}{\cat{Portal}\ \Obs}
 \campo{Qué se observó.} Al pulsar «Preparar el tablero» en la L11, el portal da la práctica por lista apenas arrancan sus contenedores, pero Odoo todavía tarda unos 2,5 minutos en crear su base de datos. El estudiante no tiene cómo saber cuándo terminó la preparación, y puede empezar a trabajar antes de tiempo.
 
-\campo{Sugerencia.} Mostrar en todas las prácticas un mensaje claro al final de la preparación, por ejemplo «Tablero preparado y listo», que aparezca solo cuando todos sus servicios estén disponibles (en la L11, cuando Odoo ya tenga su base de datos).
+\campo{Sugerencia.} En todas las prácticas, mostrar el progreso de «Preparar el tablero» paso a paso (por ejemplo, «Arrancando los contenedores…» u «Odoo: creando la base de datos…») y, al terminar, un aviso claro como «Listo: ya puedes empezar la práctica», que aparezca solo cuando todos los servicios estén disponibles.
 \end{tarjeta}
 
 % =====================================================================
