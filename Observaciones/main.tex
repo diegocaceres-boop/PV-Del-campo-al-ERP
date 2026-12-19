@@ -119,27 +119,29 @@ Fecha             & 18 de diciembre de 2026 \\
 
 El banco virtual permitió completar el proyecto final de principio a fin: un PLC de bombeo servido por Modbus TCP, su pasarela a OPC UA, un tanque remoto por LoRaWAN, la integración de los dos caminos en Node-RED y la creación automática de solicitudes de mantenimiento en Odoo. Que casi todas las piezas ejecuten el protocolo real hizo posible medir retardos, provocar un fallo de red y capturar las tramas Modbus con Wireshark, como en una planta.
 
+Además, pude comprobar que varias observaciones de mi documento de la Práctica L10 ya están atendidas en esta versión del banco. Por ejemplo, girar la cámara mientras se tiende un cable ya no lo suelta (I4 de aquel documento), y ahora el montaje se puede guardar y restaurar (R6), lo que me permitió retomar el trabajo en varias sesiones sin rehacer el cableado. Se nota el trabajo de mejora continua del banco, y lo valoro mucho.
+
 Este documento reúne lo nuevo que apareció durante el proyecto y no figura en el documento entregado tras la Práctica L10. Cada hallazgo se describe con su efecto y una propuesta concreta y, cuando fue posible, se verificó su causa en el código del repositorio.
 \begin{tcbraster}[raster columns=3,raster equal height,raster column skip=3mm,
   enhanced,colback=white,colframe=linea,boxrule=0.6pt,arc=1.5mm,halign=center,valign=center,top=2.5mm,bottom=2.5mm]
 \begin{tcolorbox}[borderline north={3pt}{0pt}{media}]
-  {\fontsize{26}{28}\selectfont\bfseries\color{media}5}\\[2pt]
-  {\bfseries Incidencias}\\[1pt]
-  {\footnotesize\color{gris}impacto: 4 medio · 1 bajo}
+  {\fontsize{26}{28}\selectfont\bfseries\color{media}1}\\[2pt]
+  {\bfseries Incidencia}\\[1pt]
+  {\footnotesize\color{gris}impacto medio}
 \end{tcolorbox}
 \begin{tcolorbox}[borderline north={3pt}{0pt}{obs}]
-  {\fontsize{26}{28}\selectfont\bfseries\color{obs}3}\\[2pt]
+  {\fontsize{26}{28}\selectfont\bfseries\color{obs}2}\\[2pt]
   {\bfseries Observaciones}\\[1pt]
-  {\footnotesize\color{gris}portal e infraestructura}
+  {\footnotesize\color{gris}del portal}
 \end{tcolorbox}
 \begin{tcolorbox}[borderline north={3pt}{0pt}{rec}]
-  {\fontsize{26}{28}\selectfont\bfseries\color{rec}1}\\[2pt]
-  {\bfseries Propuesta}\\[1pt]
-  {\footnotesize\color{gris}de usabilidad}
+  {\fontsize{26}{28}\selectfont\bfseries\color{rec}3}\\[2pt]
+  {\bfseries Propuestas}\\[1pt]
+  {\footnotesize\color{gris}de uso del portal}
 \end{tcolorbox}
 \end{tcbraster}
 
-\textbf{Lo prioritario:} dos incidencias producen lecturas engañosas sin que el alumno lo note. La pasarela OPC UA sigue entregando el último valor con calidad \emph{Good} cuando pierde el PLC (I1), y una segunda pestaña del portal pone el potenciómetro en 0 (I2). La primera se corrige en el bucle de lectura de la pasarela; la segunda, leyendo la posición del banco al abrir la pestaña.
+\textbf{Lo prioritario:} la pasarela OPC UA sigue entregando el último valor con calidad \emph{Good} cuando pierde el PLC (I1). Es una lectura engañosa que el alumno no nota, y se corrige en el bucle de lectura de la pasarela.
 
 % =====================================================================
 \section{Criterios de clasificación}
@@ -170,121 +172,104 @@ Se mantienen los criterios del documento de la L10: \textbf{I} para las incidenc
 \textbf{ID} & \textbf{Hallazgo} & \textbf{Categoría} & \textbf{Tipo} \\
 \midrule
 I1 & La pasarela OPC UA mantiene la calidad \emph{Good} cuando pierde el PLC & \cat{Infraestructura} & \Media \\
-I2 & Una pestaña nueva del portal pone el potenciómetro en 0 & \cat{Portal} & \Media \\
-I3 & El portal no muestra REL-B y los LED del 3D no tienen rótulo & \cat{Portal} & \Media \\
-I4 & Tras detener y reabrir el banco, ChirpStack no arranca & \cat{Infraestructura} & \Media \\
-I5 & El estado de la pasarela OPC UA no se publica en el PC & \cat{Infraestructura} & \Baja \\
 \midrule
-O1 & «Soltar solas las imágenes…» viene marcada y borra las de Odoo & \cat{Portal} & \Obs \\
+O1 & Una pestaña nueva del portal pone los potenciómetros en 0 & \cat{Portal} & \Obs \\
 O2 & Nada avisa cuándo termina Odoo de crear su base de datos & \cat{Portal} & \Obs \\
-O3 & El \texttt{flows.json} de Node-RED está versionado y choca con \texttt{git pull} & \cat{Infraestructura} & \Obs \\
 \midrule
-R1 & Plegar la columna derecha del portal & \cat{Portal} & \Rec \\
+R1 & Rotular los LED del ESP32 PLC y mostrar REL-B en el portal & \cat{Portal} & \Rec \\
+R2 & Que «Soltar solas las imágenes…» no borre las de una pila preparada & \cat{Portal} & \Rec \\
+R3 & Plegar la columna derecha del portal & \cat{Portal} & \Rec \\
 \bottomrule
 \end{tabularx}
 \end{center}
 
 % =====================================================================
-\section{\faWrench\enspace Incidencias encontradas}
+\section{\faWrench\enspace Incidencia encontrada}
 
 \begin{tarjeta}[breakable]{media}{I1}{La pasarela OPC UA mantiene la calidad \emph{Good} cuando pierde el PLC}{\cat{Infraestructura}\ \Media}
-\campo{Qué ocurre.} Al quitar en el 3D el cable Ethernet del ESP32 PLC, la pasarela \texttt{l13-opcua} deja de leerlo y su estado HTTP pasa a \texttt{"plc": false} en unos 2 s. Pero sus nodos OPC UA conservan el último valor con \texttt{StatusCode} \emph{Good}. UaExpert y cualquier tablero suscrito no pueden distinguir un dato viejo de uno estable: en la prueba, la presión siguió en 562 cuentas con calidad \emph{Good} aunque el potenciómetro ya estaba en otra posición (Fig.~\ref{fig:good}).
+\campo{Qué ocurre.} Al desconectar en el 3D el cable Ethernet del ESP32 PLC (Fig.~\ref{fig:cable}), la pasarela \texttt{l13-opcua} deja de leerlo, pero UaExpert sigue mostrando la presión con \texttt{StatusCode} \emph{Good} (Fig.~\ref{fig:good}): el valor se queda congelado en 562 cuentas. Para el alumno, un dato viejo se ve igual que uno estable.
+
+\par\medskip\noindent\begin{minipage}{\linewidth}\centering
+\includegraphics[width=0.5\linewidth]{obs_cable_desconectado.png}
+\captionof{figure}{El cable Ethernet del ESP32 PLC, desconectado en el 3D: el puerto ETH queda vacío.}\label{fig:cable}
+\end{minipage}\par\medskip
+\noindent\begin{minipage}{\linewidth}\centering
+\includegraphics[width=\linewidth]{obs_uaexpert_good.png}
+\captionof{figure}{UaExpert con el cable desconectado: la presión sigue en 562 con calidad \emph{Good}.}\label{fig:good}
+\end{minipage}\par\medskip
 
 \campo{Causa.} En \texttt{tablero/practicas/L13/pc/servidor\_opcua.py}, el bucle que lee el PLC cada 0,5 s solo hace esto ante un error Modbus:
 \begin{center}\small
 \texttt{except Exception as e:\ \ ESTADO["plc"] = False;\ \ plc\_c.close()}
 \end{center}
-Ningún nodo cambia su \texttt{StatusCode}. Además, la sesión entre el cliente y la pasarela sigue viva, así que un indicador de «conexión OPC UA» sigue en verde: lo roto es el enlace pasarela–PLC, que OPC UA no ve.
-
-\par\noindent\begin{minipage}{\linewidth}\centering
-\includegraphics[width=0.74\linewidth]{obs_pasarela_good.png}
-\captionof{figure}{Con el cable del PLC quitado: UaExpert sigue en \emph{Good} con el valor de las 14:09; la pasarela ya marca \texttt{plc = False} desde las 14:20:05; el tablero queda congelado y su conexión OPC UA, en verde.}
-\label{fig:good}
-\end{minipage}\par
-
-\campo{Cómo se resolvió en el proyecto.} En la propia capa del proyecto, sin tocar el banco: un flujo de Node-RED consulta cada 2 s \texttt{http://192.168.1.64:8096/api/estado} y muestra «PLC (vía pasarela): EN LÍNEA / SIN COMUNICACIÓN» en el tablero (Fig.~\ref{fig:indicador}).
-
-\par\noindent\begin{minipage}{\linewidth}\centering
-\includegraphics[width=0.74\linewidth]{obs_indicador_plc.png}
-\captionof{figure}{Con el indicador del proyecto: UaExpert sigue en \emph{Good}, mientras el tablero avisa «SIN COMUNICACIÓN desde 14:50:38».}
-\label{fig:indicador}
-\end{minipage}\par
+Ningún nodo cambia su \texttt{StatusCode}, así que el último valor se sigue publicando como bueno.
 
 \campo{Propuesta.} En el \texttt{except}, escribir en cada nodo con registro un \texttt{DataValue} con \texttt{StatusCode} \texttt{BadNoCommunication} (o \texttt{UncertainLastUsableValue}, que conserva el valor), y volver a \emph{Good} con la primera lectura correcta. Es lo que hacen las pasarelas industriales, y enseña al alumno a mirar la calidad del dato, no solo su valor. Como complemento, publicar el estado del enlace en un nodo de diagnóstico (por ejemplo, \texttt{Diagnostico.PlcEnLinea}).
 \end{tarjeta}
 
-\begin{tarjeta}{media}{I2}{Una pestaña nueva del portal pone el potenciómetro en 0}{\cat{Portal}\ \Media}
-\campo{Qué ocurre.} Con el PLC del tablero 2 leyendo 910 cuentas, se abrió una segunda pestaña del portal. Minutos después, \texttt{mbpoll} leyó \texttt{[0]: 0}, mientras la pestaña original seguía mostrando «POT T2 = 89». La pestaña nueva arranca con el potenciómetro en 0, se lo impone al banco y la otra queda mostrando un valor que ya no es real.
+% =====================================================================
+\section{\faEye\enspace Observaciones sobre el banco virtual}
 
-\campo{Efecto.} Una prueba de umbrales (en el proyecto, la protección a 818 cuentas y el rearme bajo 716) puede dar un resultado falso sin que nadie toque la perilla.
+\begin{tarjeta}{obs}{O1}{Una pestaña nueva del portal pone los potenciómetros en 0}{\cat{Portal}\ \Obs}
+\campo{Qué se observó.} Al abrir una nueva pestaña del portal, la que contiene el banco, los valores de los potenciómetros de los dos tableros se van a 0, aunque nadie los haya movido. La pestaña que ya estaba abierta sigue mostrando los valores anteriores, que ya no son los del banco. Así, una prueba de umbrales (en el proyecto, la protección de la bomba a 818 cuentas y su rearme bajo 716) puede dar un resultado falso sin tocar la perilla.
 
-\campo{Propuesta.} Que cada pestaña lea la posición actual del banco al abrirse y no la escriba hasta que el alumno mueva el control; y que todas las pestañas reflejen el mismo valor.
+\campo{Sugerencia.} Que una pestaña nueva tome la posición actual de los potenciómetros del banco en lugar de reiniciarlos, y que todas las pestañas muestren el mismo valor.
 \end{tarjeta}
 
-\begin{tarjeta}[breakable]{media}{I3}{El portal no muestra REL-B y los LED del 3D no tienen rótulo}{\cat{Portal}\ \Media}
-\campo{Qué ocurre.} El proyecto usa los dos relés del ESP32 PLC: REL-A como marcha de la bomba y REL-B como alarma, y la guía pide comprobar que REL-B se enciende. Pero el portal solo dibuja «Salidas Q0.0--Q0.3 y relé R0», y en el 3D los LED del frente del ESP32 son puntos sin rótulo legible (Fig.~\ref{fig:leds}).
+\begin{tarjeta}[breakable]{obs}{O2}{Nada avisa cuándo termina Odoo de crear su base de datos}{\cat{Portal}\ \Obs}
+\campo{Qué se observó.} Al preparar la L11, el portal la da por lista apenas arrancan sus contenedores, pero Odoo sigue creando su base de datos unos 2,5 minutos más. El estudiante no tiene cómo saber cuándo terminó: ese progreso solo aparece en el estado del MES, que consultamos así:
 
-\campo{Causa.} En \texttt{tablero/panel/lab.html} (línea 466) las salidas se arman así:
+\begin{tcolorbox}[enhanced,colback=pantalla,colframe=pantalla,arc=1mm,boxrule=0pt,left=3mm,right=3mm,top=1.6mm,bottom=1.6mm,
+  fontupper=\small\ttfamily\color{white},before skip=4pt,after skip=6pt]
+curl.exe -s http://localhost:8095/api/estado\\[5pt]
+{\color{white!55!pantalla}\# valores de "preparando\_odoo" en tablero/practicas/L11/pc/mes.py}\\
+"creando la base de datos (1-2 min)"\hfill{\color{white!55!pantalla}línea 164}\\
+"instalando Fabricacion (1-2 min)"\hfill{\color{white!55!pantalla}línea 171}\\
+""\hfill{\color{white!55!pantalla}línea 176: terminó}
+\end{tcolorbox}
+\campo{Sugerencia.} Mostrar ese progreso en el portal («Odoo: creando la base…» hasta «lista»), para que el estudiante sepa cuándo puede seguir.
+\end{tarjeta}
+
+% =====================================================================
+\needspace{12\baselineskip}
+\section{\faLightbulb\enspace Propuestas de mejora}
+
+\begin{tarjeta}[breakable]{rec}{R1}{Rotular los LED del ESP32 PLC y mostrar REL-B en el portal}{\cat{Portal}\ \Rec}
+\campo{Contexto.} El proyecto usa los dos relés del ESP32 PLC: REL-A como marcha de la bomba y REL-B como alarma, y la guía pide comprobar que REL-B se enciende. Pero el portal solo dibuja «Salidas Q0.0--Q0.3 y relé R0»: cinco cuadros sin rótulo, y ninguno es REL-B (Fig.~\ref{fig:portal}). En el 3D, los LED del frente del ESP32 son puntos sin rótulo legible (Fig.~\ref{fig:leds}).
+
+\campo{Detalle.} En \texttt{tablero/panel/lab.html} (línea 466) las salidas se arman así:
 \begin{center}\small\texttt{eq.do.slice(0, 4).concat(eq.rele.slice(0, 1))}\end{center}
 Solo entra el primer relé, aunque \texttt{/api/estado} informa los dos (\texttt{rele: [0, 1]}). Además, los cinco cuadros no tienen rótulo visible: el nombre solo aparece al pasar el ratón. El enunciado de la L7 del portal dice que REL-A y REL-B «se ven en los LED del frente del ESP32 y en el portal».
 
-\allado{0.52}{\campo{Cómo se resolvió en el proyecto.} Con el foco de 24~V cableado a la borna REL-B, que hace de baliza: encendido en alarma y apagado tras el rearme.
+\par\medskip\noindent
+\hfill
+\begin{minipage}[b]{0.52\linewidth}\centering
+\includegraphics[height=5cm]{obs_portal_esp32_t2.png}
+\captionof{figure}{Tarjeta del ESP32 PLC 2 en el portal: cinco cuadros sin rótulo (Q0.0--Q0.3 y R0); REL-B no aparece.}\label{fig:portal}
+\end{minipage}\hfill
+\begin{minipage}[b]{0.34\linewidth}\centering
+\includegraphics[height=5cm]{obs_leds_rele_esp32_t2.png}
+\captionof{figure}{LED del frente del ESP32 PLC del tablero 2 en el 3D: ninguno tiene rótulo.}\label{fig:leds}
+\end{minipage}\hfill\null\par\medskip
 
-\campo{Propuesta.} Mostrar en el portal REL-A y REL-B con rótulos visibles (Q0.0…Q0.3, REL-A, REL-B), y rotular en el 3D los LED del frente del ESP32 PLC.}{0.44}{obs_leds_rele_esp32_t2.png}{LED del frente del ESP32 PLC del tablero 2 en el 3D: no se distingue cuál es cada relé.}{fig:leds}
+\campo{Propuesta.} Rotular en el 3D los LED del frente del ESP32 PLC, para saber qué salida se enciende en cada momento, y que la tarjeta del portal muestre también REL-B, que hoy falta (Fig.~\ref{fig:portal}).
 \end{tarjeta}
 
-\begin{tarjeta}{media}{I4}{Tras detener y reabrir el banco, ChirpStack no arranca}{\cat{Infraestructura}\ \Media}
-\campo{Qué ocurre.} Después de detener el banco y volver a abrirlo, la pila \texttt{l10} no arranca y Docker informa \texttt{network ... not found}. El camino LoRaWAN queda caído hasta levantarla a mano.
-
-\campo{Arreglo usado.} Ejecutar \texttt{docker compose -p l10 up -d} en \texttt{tablero\textbackslash run\textbackslash pc\textbackslash L10}. Los volúmenes conservan la pasarela, el perfil y el dispositivo, así que no se pierde la configuración.
-
-\campo{Causa probable y propuesta.} Los contenedores de la pila guardan el identificador de la red \texttt{tab\_lan}; si el banco la vuelve a crear al arrancar, ese identificador ya no existe. Se sugiere que el arranque del banco recree las pilas de las prácticas preparadas con \texttt{docker compose up -d} en lugar de solo iniciarlas.
+\begin{tarjeta}{rec}{R2}{Que «Soltar solas las imágenes…» no borre las de una pila preparada}{\cat{Portal}\ \Rec}
+El proyecto necesita a la vez las pilas de la L13, la L11 y la L10. La casilla «Soltar solas las imágenes de la guía anterior al preparar otra» viene marcada de fábrica (\texttt{tablero/panel/panel.py}, línea 738: \texttt{AJUSTES\_BASE = \{"liberar\_auto": True\}}). Con ella, al preparar la L10 el portal borra las imágenes \texttt{odoo:17} y \texttt{postgres:15}, y hay que volver a descargar unos 3,5~GB. Se propone desmarcarla por defecto, o avisar antes de borrar imágenes que usa una pila todavía preparada.
 \end{tarjeta}
 
-\begin{tarjeta}{baja}{I5}{El estado de la pasarela OPC UA no se publica en el PC}{\cat{Infraestructura}\ \Baja}
-\campo{Qué ocurre.} La guía del proyecto pide observar «plc» en el estado de la pasarela al provocar el fallo, y el enunciado de la L13 indica que los contadores del autocorrector salen en \texttt{http://192.168.1.64:8096/api/estado}. Desde el PC (navegador o PowerShell) esa dirección no responde, y \texttt{127.0.0.1:8096} tampoco.
-
-\campo{Causa.} \texttt{servidor\_opcua.py} sirve el estado en el puerto 8096 de la red \texttt{tab\_lan}, pero el \texttt{docker-compose.yml} de la L13 solo publica \texttt{127.0.0.1:4841}. Se puede consultar con \texttt{docker exec} o desde la Terminal del PC del banco, pero no desde el navegador del alumno.
-
-\campo{Propuesta.} Publicar también \texttt{127.0.0.1:8096:8096}, o mostrar el estado de la pasarela (PLC en línea, sesiones, escrituras aceptadas y rechazadas) en el propio portal.
-\end{tarjeta}
-
-% =====================================================================
-\needspace{10\baselineskip}
-\section{\faEye\enspace Observaciones sobre el banco virtual}
-
-\begin{tarjeta}{obs}{O1}{«Soltar solas las imágenes…» viene marcada y borra las de Odoo}{\cat{Portal}\ \Obs}
-\campo{Qué se observó.} El proyecto necesita a la vez las pilas de la L13, la L11 y la L10. La casilla «Soltar solas las imágenes de la guía anterior al preparar otra» viene marcada de fábrica (\texttt{tablero/panel/panel.py}, línea 738: \texttt{AJUSTES\_BASE = \{"liberar\_auto": True\}}). Con ella, al preparar la L10 el portal borra las imágenes \texttt{odoo:17} y \texttt{postgres:15}, y hay que volver a descargar unos 3,5~GB. La guía del proyecto no lo advierte.
-
-\campo{Sugerencia.} Desmarcarla por defecto, o avisar antes de borrar imágenes que usa una pila todavía preparada.
-\end{tarjeta}
-
-\begin{tarjeta}{obs}{O2}{Nada avisa cuándo termina Odoo de crear su base de datos}{\cat{Portal}\ \Obs}
-\campo{Qué se observó.} El portal da la L11 por lista apenas arrancan sus contenedores, pero la base \texttt{banco} la crea después el MES, con Fabricación instalada, en unos 2,5 minutos (\texttt{tablero/practicas/L11/pc/mes.py}, líneas 164--176). Ese progreso solo aparece en el JSON \texttt{localhost:8095/api/estado} (\texttt{preparando\_odoo}), no en el portal ni en la página del MES. Si el alumno entra antes, Odoo todavía no tiene la base.
-
-\campo{Sugerencia.} Mostrar en el portal un estado «Odoo: creando la base…» hasta que termine.
-\end{tarjeta}
-
-\begin{tarjeta}{obs}{O3}{\texttt{flows.json} versionado: choca con \texttt{git pull}}{\cat{Infraestructura}\ \Obs}
-\campo{Qué se observó.} \texttt{tablero/nodered/flows.json} está en el repositorio, y Node-RED lo reescribe cada vez que el alumno despliega sus flujos. Al actualizar el banco con \texttt{git pull}, Git se negó a sobrescribirlo y hubo que guardar los flujos propios aparte antes de continuar.
-
-\campo{Sugerencia.} Versionar una plantilla (por ejemplo, \texttt{flows.plantilla.json}) que se copie solo en el primer arranque, y dejar el \texttt{flows.json} de trabajo fuera de Git.
-\end{tarjeta}
-
-% =====================================================================
-\section{\faLightbulb\enspace Propuesta de mejora}
-
-\begin{tarjeta}{rec}{R1}{Plegar la columna derecha del portal}{\cat{Portal}\ \Rec}
-Hoy solo se pliega el texto «Enunciado». En el proyecto se trabaja a la vez con el 3D, UaExpert, Node-RED y Odoo, y la escena 3D gana mucho con todo el ancho de la pantalla. Un botón para ocultar la columna azul de la derecha, con las tarjetas «Práctica», «Programarlo» y el monitor serie, resolvería esto sin cambiar nada más.
+\begin{tarjeta}{rec}{R3}{Plegar la columna derecha del portal}{\cat{Portal}\ \Rec}
+Que la columna derecha del portal (la de «Práctica») se pueda plegar, para que la escena 3D use todo el ancho. Facilitaría las capturas, sobre todo con la pantalla dividida, donde esa columna ocupa mucho espacio.
 \end{tarjeta}
 
 % =====================================================================
 \needspace{14\baselineskip}
 \section*{Cierre}
 
-El proyecto final se completó con éxito en el banco virtual. Los dos caminos del dato llegaron hasta Odoo, el fallo provocado se observó en vivo y la captura de red mostró la misma trama Modbus que en una planta. Poder guardar y restaurar el montaje permitió retomar el trabajo en varias sesiones sin rehacer el cableado.
+El proyecto final se completó con éxito en el banco virtual. Los dos caminos del dato llegaron hasta Odoo, el fallo provocado se observó en vivo y la captura de red mostró la misma trama Modbus que en una planta.
 
-Las incidencias de este documento se resuelven con cambios acotados. La de mayor valor didáctico es la primera: que la pasarela publique la calidad del dato enseña a no confiar en un valor solo porque llega.
+Los hallazgos de este documento se resuelven con cambios acotados. El de mayor valor didáctico es la incidencia I1: que la pasarela publique la calidad del dato enseña a no confiar en un valor solo porque llega.
 
 \vspace{4pt}
 \noindent\begin{minipage}{\linewidth}
