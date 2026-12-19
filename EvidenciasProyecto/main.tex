@@ -19,6 +19,8 @@
 \usepackage{listings}
 \usepackage[most]{tcolorbox}
 \usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\usepackage{rotating}
 \usepackage{fontawesome5}
 \usepackage[hidelinks]{hyperref}
 \usepackage{accsupp}
@@ -217,7 +219,7 @@ Este dossier no repite cómo se hizo el proyecto. Responde a otra pregunta: \tex
 \begin{enumerate}[leftmargin=1.4em]
 \item \textbf{La matriz de trazabilidad} (sección~1). Cada entregable de la guía oficial (\arch{ii-pf-virtual-v1.pdf}) y lo que pide cada fase, de la F0 a la F6, apuntan a sus capturas, a la página de la guía paso a paso donde se tomaron y a la figura o la tabla del informe donde se discuten.
 \item \textbf{Una ficha por captura} (secciones 2 a 8), en orden cronológico, de \arch{F0_01} a \arch{F6_07}. Cada ficha muestra la captura completa, reducida, y a su lado el dato clave ampliado: el apartado {\color{celeste}\bfseries Dónde mirar}. Los recuadros {\color{marca}\bfseries naranja} señalan exactamente qué leer. Debajo van lo que prueba la captura, el valor que se lee, la fecha y dónde se cita.
-\item \textbf{La tabla de cierre} (sección~9): cada pieza del sistema, con su nivel de la pirámide CIM, su protocolo y las capturas que la respaldan.
+\item \textbf{El cierre} (sección~9): el mapa de evidencias, con cada captura sobre el diagrama del sistema, y la tabla de cada pieza con su nivel de la pirámide CIM, su protocolo y sus capturas.
 \end{enumerate}
 
 \begin{tcolorbox}[enhanced,colback=fondo,colframe=fondo,arc=1mm,left=3mm,right=3mm,top=1.6mm,bottom=1.8mm,fontupper=\small]
@@ -794,6 +796,71 @@ mbtcp && ip.addr == 192.168.1.64 && ip.addr == 192.168.1.20
 \needspace{0.45\textheight}
 \section{Cierre: cada pieza, su nivel y su evidencia}
 % =====================================================================
+
+La Fig.~\ref{fig:mapa} (página siguiente, en horizontal) pone cada captura sobre el sistema: dónde está cada pieza y qué captura la respalda.
+
+\begin{sidewaysfigure}
+\centering
+\resizebox{\textheight}{!}{%
+\begin{tikzpicture}[
+  caja/.style={draw=#1,fill=#1!10,line width=0.8pt,rounded corners=3pt,minimum height=1.25cm,align=center,font=\scriptsize,text width=2.35cm},
+  fl/.style={-{Stealth[length=5pt]},line width=0.9pt,draw=gris},
+  et/.style={font=\tiny,text=gris,align=center},
+  ev/.style={font=\scriptsize\bfseries\ttfamily,text=marca!85!black,fill=white,draw=marca,line width=0.5pt,rounded corners=1.5pt,inner sep=1.6pt,align=center}]
+  % Camino de control (cable)
+  \node[caja=f1] (pot2) at (0.00,3.2) {\textbf{POT T2}\\I0.7\\0–10 bar};
+  \node[caja=f1] (plc)  at (4.36,3.2) {\textbf{ESP32 PLC T2}\\192.168.1.20:502\\registros 0–9};
+  \node[caja=f2] (pas)  at (9.11,3.2) {\textbf{Pasarela OPC UA}\\l13-opcua · .64\\:4841 · :8096};
+  \node[caja=f2] (uax)  at (9.11,5.6) {\textbf{UaExpert}\\en el PC\\localhost:4841};
+  % Camino de monitoreo (radio)
+  \node[caja=f3] (p1)   at (0.00,0) {\textbf{P1}\\A0 · 0–24 V\\temperatura};
+  \node[caja=f3] (ctl)  at (4.36,0) {\textbf{Controllino 1}\\esclavo Modbus 1\\RS-485};
+  \node[caja=f3] (nodo) at (9.11,0) {\textbf{ESP32 PLC T1}\\+ RN2903\\nodo clase A};
+  \node[caja=f3] (gw)   at (13.73,0) {\textbf{Pasarela LoRaWAN}\\HT-M7603 · .70};
+  \node[caja=f3] (gwb)  at (18.35,0) {\textbf{Gateway Bridge}\\.80 · UDP 1700};
+  \node[caja=f3] (cs)   at (18.35,-2.5) {\textbf{ChirpStack}\\.81:8080\\(PC: 8089)};
+  % Centro
+  \node[caja=gris] (brk) at (18.35,3.2) {\textbf{Broker MQTT}\\Mosquitto\\.50:1883};
+  \node[caja=f4] (nr)   at (13.73,3.2) {\textbf{Node-RED}\\.60:1880\\(PC: 1890)};
+  \node[caja=f4] (tab)  at (13.73,5.6) {\textbf{Tablero}\\Dashboard 2.0};
+  \node[caja=f5] (odoo) at (18.35,5.6) {\textbf{Odoo 17}\\.63:8069\\Mantenimiento};
+  \draw[fl] (pot2) -- node[et,above]{tensión} (plc);
+  \draw[fl] (pas) -- node[et,above]{Modbus TCP\\FC3 c/0,5 s} (plc);
+  \draw[fl] (pas) -- node[et,right]{OPC UA} (uax);
+  \draw[fl] (nr) -- node[et,above]{OPC UA\\suscripción} (pas);
+  \draw[fl] (nr) -- (tab);
+  \draw[fl] (nr.north east) -- node[et,above left]{JSON-RPC} (odoo.west);
+  \draw[fl] (p1) -- node[et,above]{0–1023} (ctl);
+  \draw[fl] (nodo) -- node[et,above]{Modbus RTU\\19 200 8N1} (ctl);
+  \draw[fl,draw=f3] (nodo) -- node[et,above]{LoRa 915 MHz\\FSB 2 · SF9} (gw);
+  \draw[fl] (gw) -- node[et,above]{Semtech UDP} (gwb);
+  \draw[fl] (gwb) -- node[et,right,pos=0.3]{MQTT} (brk);
+  \draw[fl] (cs.east) to[bend right=40] node[et,right,pos=0.5]{MQTT\\application/…} (brk.east);
+  \draw[fl] (nr) -- node[et,above]{MQTT} (brk);
+  % Evidencias de cada pieza
+  \node[ev,below=3pt of pot2] {F1\_01};
+  \node[ev,below=3pt of plc]  {F1\_02 a F1\_06\\F6\_06 (Wireshark)};
+  \node[ev,below=3pt of pas]  {F2\_04 a F2\_06};
+  \node[ev,above=3pt of uax]  {F2\_01 a F2\_03 · F6\_01};
+  \node[ev,below=3pt of p1]   {F3\_01};
+  \node[ev,below=3pt of ctl]  {F3\_01};
+  \node[ev,below=3pt of nodo] {F3\_02};
+  \node[ev,below=3pt of gw]   {F3\_03};
+  \node[ev,right=3pt of gwb]  {F0\_02};
+  \node[ev,left=3pt of cs]    {F3\_07 a F3\_10\\F6\_02};
+  \node[ev,above=3pt of brk]  {F3\_04 · F3\_05};
+  \node[ev,below=3pt of nr]   {F4\_01 · F4\_02\\F4\_05 · F5\_08};
+  \node[ev,above=3pt of tab]  {F4\_03 · F5\_09\\F6\_04b · F6\_05b};
+  \node[ev,above=3pt of odoo] {F5\_01 a F5\_07};
+  % Leyenda
+  \node[font=\scriptsize,align=left,anchor=north west,text=gris] at (-1.2,-2.1)
+    {\textcolor{marca!85!black}{\bfseries\ttfamily Fx\_yy}: capturas que respaldan esa pieza.\\
+     Del sistema completo: F0\_01 (portal), F3\_06 y F4\_04 (autocorrector),\\
+     F6\_03 (cambio simultáneo), F6\_04 y F6\_05 (fallo y recuperación), F6\_07 (vista general).};
+\end{tikzpicture}}
+\caption{Mapa de evidencias: el sistema terminado, con las capturas que respaldan cada pieza. Arriba, el camino de la bomba (por cable); abajo, el del tanque (por radio); a la derecha, el broker, Node-RED, el tablero y Odoo.}
+\label{fig:mapa}
+\end{sidewaysfigure}
 
 La Tabla~\ref{tab:cierre} resume la Tabla~XIII del informe (Tabla PV.9 de la guía oficial): cada pieza del sistema, su nivel en la pirámide CIM (Fig.~2 del informe), el protocolo con que habla y las capturas de este dossier que la respaldan.
 
