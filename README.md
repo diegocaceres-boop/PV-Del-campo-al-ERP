@@ -20,6 +20,7 @@ Todo corre en el **banco virtual 3D del DEET** ([Practicas-Banco-Deet](https://g
 | `NodeRED/` | Flujos exportados: `flujo_supervision.json` (55 nodos) y `flujo_gestion.json` (37 nodos). Los `paso*.json` son los mismos nodos por pasos, como se importan en la guía |
 | `Evidencias/` | Capturas fechadas de cada fase (F0 a F6) y la captura de red `F6_06_modbus.pcapng` |
 | `Observaciones/` | Incidencias, observaciones y propuestas sobre el banco virtual encontradas durante el proyecto: `Observaciones_Banco_PV_Caceres.pdf` y su fuente |
+| `EvidenciasProyecto/` | Dossier de evidencias: qué demuestra cada captura, con el dato clave ampliado y su fecha, y la trazabilidad de cada entregable a sus capturas y al informe. `PV_Evidencias.pdf` y su fuente (`main.tex`, recortes en `figuras/`, script de recortes `figuras_evidencias.py`) |
 
 ## Requisitos
 
