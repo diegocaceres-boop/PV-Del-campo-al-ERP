@@ -16,7 +16,7 @@ Todo corre en el **banco virtual 3D del DEET** ([Practicas-Banco-Deet](https://g
 |---|---|
 | `Informe/` | Informe en formato IEEE: `PV_Caceres_Lamar.pdf` |
 | `Codigo/` | Programas de los equipos (ver la tabla de réplica) y el decodificador de ChirpStack |
-| `Config/` | Los dos archivos del banco que se modificaron para la pasarela OPC UA: `modelo.json` y `docker-compose_L13.yml` |
+| `Config/` | Los dos archivos del banco que se modificaron para la pasarela OPC UA (`modelo.json` y `docker-compose_L13.yml`) y el proyecto de UaExpert `PV_UaExpert.uap` (conexión anónima, sin claves) con las cinco variables de `Bombeo` ya en el Data Access View |
 | `NodeRED/` | Flujos exportados: `flujo_supervision.json` (55 nodos) y `flujo_gestion.json` (37 nodos). Los `paso*.json` son los mismos nodos por pasos, como se importan en la guía |
 | `Evidencias/` | Capturas fechadas de cada fase (F0 a F6) y la captura de red `F6_06_modbus.pcapng`. En `Evidencias/Dossier_de_evidencias/`, el dossier `PV_Evidencias.pdf`: qué demuestra cada captura, con el dato clave ampliado y su fecha, la trazabilidad de cada entregable a sus capturas y al informe, y el mapa del sistema con las capturas de cada pieza |
 | `Observaciones/` | Validación del banco virtual en dos momentos, con incidencias, observaciones y propuestas de mejora: `Observaciones_Banco_PV_DiegoCaceres.pdf` (proyecto final, diciembre de 2026) y `L10/Observaciones_Banco_L10_DiegoCaceres.pdf` (Práctica L10, noviembre de 2026). Varias propuestas del documento de la L10 ya están atendidas en la versión del banco usada en el proyecto |
@@ -53,6 +53,7 @@ Los resultados y el porqué de cada decisión están en `Informe/PV_Caceres_Lama
    - Probar con `mbpoll -m tcp -a 1 -t 4 -0 -r 0 -c 10 -1 192.168.1.20`.
 3. **Fase 2 · OPC UA.** Copiar `Config/modelo.json` y `Config/docker-compose_L13.yml` (este último como `docker-compose.yml`) a `tablero/run/pc/L13/` del banco. Después, `docker restart l13-opcua` y comprobar en UaExpert los nodos `ns=2;s=Bombeo.{Remote,Presion,BombaMarcha,Bomba,Alarma}`.
    - Frente a los archivos de fábrica, cambian dos cosas: `OPCUA_PLC` apunta a `192.168.1.20:502` en lugar de `.10`, y el modelo define las cinco variables de la bomba con NodeId de texto.
+   - Para no armar la vista a mano: en UaExpert, **File → Open Project** y elegir `Config/PV_UaExpert.uap`. Se conecta a `opc.tcp://localhost:4841/banco/`, el puerto que el PC publica de la pasarela 192.168.1.64:4841, y muestra las cinco variables con muestreo de 500 ms.
 4. **Fase 3 · LoRaWAN.**
    - En el tablero 1: antena primero, P1 en A0 y puente en A1.
    - Cargar `Codigo/controllino_esclavo_tanque/` en el Controllino 1 y `Codigo/esp32plc_nodo_tanque/` en el ESP32 PLC 1, con `JOIN_EUI` y `APP_KEY` **de tu dispositivo**. En el repositorio están en ceros: nunca subas las tuyas.
