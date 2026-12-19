@@ -17,7 +17,7 @@ Todo corre en el **banco virtual 3D del DEET** ([Practicas-Banco-Deet](https://g
 | `Informe/` | Informe en formato IEEE: `PV_Caceres_Lamar.pdf` |
 | `Codigo/` | Programas de los equipos (ver la tabla de réplica) y el decodificador de ChirpStack |
 | `Config/` | Los dos archivos del banco que se modificaron para la pasarela OPC UA (`modelo.json` y `docker-compose_L13.yml`) y el proyecto de UaExpert `PV_UaExpert.uap` (conexión anónima, sin claves) con las cinco variables de `Bombeo` ya en el Data Access View |
-| `NodeRED/` | Flujos exportados: `flujo_supervision.json` (55 nodos) y `flujo_gestion.json` (37 nodos). Los `paso*.json` son los mismos nodos por pasos, como se importan en la guía |
+| `NodeRED/` | Los dos flujos finales, exportados de Node-RED: `flujo_supervision.json` (pestaña «Supervisión», 55 nodos) y `flujo_gestion.json` (pestaña «Gestión», 37 nodos). Cada uno reúne todos los pasos de la guía |
 | `Evidencias/` | Capturas fechadas de cada fase (F0 a F6) y la captura de red `F6_06_modbus.pcapng`. En `Evidencias/Dossier_de_evidencias/`, el dossier `PV_Evidencias.pdf`: qué demuestra cada captura, con el dato clave ampliado y su fecha, la trazabilidad de cada entregable a sus capturas y al informe, y el mapa del sistema con las capturas de cada pieza |
 | `Observaciones/` | Validación del banco virtual en dos momentos, con incidencias, observaciones y propuestas de mejora: `Observaciones_Banco_PV_DiegoCaceres.pdf` (proyecto final, diciembre de 2026) y `L10/Observaciones_Banco_L10_DiegoCaceres.pdf` (Práctica L10, noviembre de 2026). Varias propuestas del documento de la L10 ya están atendidas en la versión del banco usada en el proyecto |
 
@@ -87,4 +87,4 @@ Al terminar, se paran los contenedores de Odoo y de la pasarela con `stop`, **nu
 
 Cuando la pasarela pierde el PLC, solo marca `plc = false` en su estado HTTP (`.64:8096/api/estado`). Los nodos OPC UA conservan el último valor con calidad **Good**, de modo que UaExpert y el tablero no distinguen un dato viejo de uno estable.
 
-Este proyecto lo resuelve en su propia capa, con el indicador «PLC (vía pasarela)» de Node-RED (`NodeRED/paso33b_indicador_plc.json`). Se sugiere a los autores del banco publicar `BadNoCommunication` (o `UncertainLastUsableValue`) en los nodos mientras dure la pérdida. El caso completo, con las capturas y el fragmento de código, es la incidencia I1 de `Observaciones/Observaciones_Banco_PV_DiegoCaceres.pdf`.
+Este proyecto lo resuelve en su propia capa, con el indicador «PLC (vía pasarela)» de Node-RED (en `NodeRED/flujo_supervision.json`). Se sugiere a los autores del banco publicar `BadNoCommunication` (o `UncertainLastUsableValue`) en los nodos mientras dure la pérdida. El caso completo, con las capturas y el fragmento de código, es la incidencia I1 de `Observaciones/Observaciones_Banco_PV_DiegoCaceres.pdf`.
